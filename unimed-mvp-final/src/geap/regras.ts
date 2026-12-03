@@ -193,3 +193,13 @@ export function agoraIsoBrasilia(agora: Date = new Date()): string {
   const local = new Date(agora.getTime() - 3 * 60 * 60 * 1000);
   return local.toISOString().replace(/\.\d{3}Z$/, "-03:00");
 }
+
+/** Resumo da página "Server Error" do portal (texto da página); "" se não for uma. */
+export function resumirErroServidor(corpo: string): string {
+  if (!/Server Error in/i.test(corpo ?? "")) return "";
+  const msg = (corpo.match(/Exception Details:\s*[\w.]+:\s*([^\n]+)/i)?.[1] ?? corpo.match(/Server Error in[^\n]*\n+([^\n]+)/i)?.[1] ?? "")
+    .trim()
+    .slice(0, 160);
+  const onde = corpo.match(/UserControls\.(\w+)\.GetBind/)?.[1];
+  return `Erro do servidor do portal: "${msg}"${onde ? ` (em ${onde})` : ""}.`;
+}

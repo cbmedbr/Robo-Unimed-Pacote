@@ -154,6 +154,8 @@ export async function executarGeap(input: InputGeap, opcoes: OpcoesExecucaoGeap 
     );
     const guia = numeros.numero_guia_prestador!;
     console.log(`[geap ${jobId}] guia salva no portal`);
+    // Estado de depois de salvar, para diagnóstico (fora do git: screenshots/).
+    await salvarDump(tiss, cfg.screenshotDir, `geap-${jobId}-apos-salvar`);
 
     passo = "finalizar_guia";
     await comTempoMaximo(passo, cfg.passoTimeoutMs, () => finalizarGuia(telaGuia, guia, cfg, dialogos));

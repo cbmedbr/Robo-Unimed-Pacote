@@ -6,6 +6,21 @@
 
 ## 03/12/2026
 
+### GEAP: quarto teste real — guia SALVA, Finalizar quebrou no servidor do portal
+**Arquivos:** `unimed-mvp-final/src/geap/{guia,regras,executar}.ts`, `unimed-mvp-final/src/geap/regras.test.ts`, `DOCUMENTACAO_ROBO.md`
+
+O robô clicou em Salvar (guia criada na GEAP, "Em Digitação"; número gravado no job na hora) e, no Finalizar, o
+portal respondeu "Server Error ... Input string was not in a correct format" em
+`ContratadoExecutanteUC.GetBind` (Convert.ToInt32). A barra envia o formulário inteiro (`AcaoToolBar(n)`: 3 Salvar,
+5 Executar, 7 Finalizar). Olhando a guia salva (só leitura, pela aba Pesquisa Guia), os campos do Executante estão
+cheios e numéricos (códigos ocultos e CNES) — o valor vazio é do estado que o servidor guarda entre envios; o
+campo 29 fica desligado (não é enviado). Sem testar Finalizar: o robô espera a página assentar e confere os campos
+numéricos do Executante antes de clicar (vazio = não clica, diz qual); grava print/HTML de depois de salvar
+(`geap-<job>-apos-salvar`); a página "Server Error" vira mensagem curta com o ponto que quebrou
+(`resumirErroServidor`, testada).
+
+---
+
 ### GEAP: terceiro teste real — "__name is not defined" dentro do navegador (tsx)
 **Arquivos:** `unimed-mvp-final/src/geap/executar.ts`, `unimed-mvp-final/package.json`, `DOCUMENTACAO_ROBO.md`
 

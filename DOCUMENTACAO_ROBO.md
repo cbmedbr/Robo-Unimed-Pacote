@@ -877,6 +877,13 @@ mensagem em português simples, números parciais preservados.
 - **Senha (5):** o portal recusa senha cancelada com o aviso "Senha cancelada." — não há o que o robô faça; a guia
   precisa ser conferida no portal/CRM.
 - **Avisos do portal:** campo recusado com `alert()` sai na mensagem de erro como `O portal avisou: "..."`.
+- **Barra = envio do formulário:** `AcaoToolBar(n)` grava `hidAcao` e envia o `form01` inteiro (3 Salvar, 5
+  Executar/pesquisar, 7 Finalizar). Campo `disabled` (ex.: 29) não é enviado. Quarto teste real: Finalizar quebrou
+  no servidor do portal (`ContratadoExecutanteUC.GetBind`, Convert.ToInt32) com a guia já salva. Antes do
+  Finalizar o robô confere os numéricos do Executante; a página "Server Error" vira mensagem curta.
+- **Pesquisa Guia (só leitura):** aba `__tab_TabContainerGuia_TPPesquisaGuia`, emissão de/até
+  (`..._txtInicioEmissao_txtData`, `..._txtFimEmissao_txtData`), "Executar" da barra lista; o número da guia é um
+  link que abre a guia. É o caminho para a retomada (abrir guia "Em Digitação" e só finalizar), ainda não feito.
 - **tsx x navegador (terceiro teste real):** o servidor roda o robô com tsx (esbuild), que injeta `__name(...)` nas
   funções nomeadas; dentro do navegador isso não existe e o `evaluate()` quebrava. `executar.ts` define um
   `__name` neutro por `context.addInitScript`. O ensaio roda com o mesmo tsx do servidor para não divergir.

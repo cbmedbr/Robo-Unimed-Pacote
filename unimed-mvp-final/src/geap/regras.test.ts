@@ -152,3 +152,10 @@ test("ícones da barra acham os títulos reais do portal (Salvar, Finalizar, Exe
   // Nenhum caractere de controle escondido nos padrões (já aconteceu: ^H no lugar de \b).
   for (const r of Object.values(BARRA)) assert.ok(!/[\x00-\x08]/.test(r.source), r.source);
 });
+
+test("página de erro do servidor do portal vira mensagem curta", async () => {
+  const { resumirErroServidor } = await import("./regras");
+  const pagina = "Server Error in '/PortalTISS' Application.\nInput string was not in a correct format.\nDescription: ...\nException Details: System.FormatException: Input string was not in a correct format.\n[FormatException]\n System.Convert.ToInt32(String value) +48\n PortalTISS.V4_03_00.Digitacao.UserControls.ContratadoExecutanteUC.GetBind(ctm obj) +733";
+  assert.equal(resumirErroServidor(pagina), 'Erro do servidor do portal: "Input string was not in a correct format." (em ContratadoExecutanteUC).');
+  assert.equal(resumirErroServidor("Guia 1 gerada com sucesso."), "");
+});

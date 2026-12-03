@@ -3,11 +3,11 @@ import { ConfigGeap } from "./config";
 import { ErroGeap, PayloadGeap } from "./tipos";
 import {
   CBO_MEDICO, CNES_CLINICA, CODIGO_GEAP, extrairNumeroGuiaFinalizada, extrairNumeroGuiaGerada,
-  formatarValorBR, lerValorBR, nomesConferem, opcaoUfPorSigla, precisaDigitarDescricao, totalEsperado,
+  formatarValorBR, lerValorBR, nomesConferem, resumirErroServidor, opcaoUfPorSigla, precisaDigitarDescricao, totalEsperado,
 } from "./regras";
 import { Alvo, BARRA, EXECUCAO, GUIA, TELA } from "./seletores";
 import {
-  Dialogos, Tela, TelaAberta, abrirTela, campoPorRotulo, lerInconsistencias, clicarIcone, esperarPostback, esperarTexto, irAoTopo,
+  Dialogos, Tela, TelaAberta, abrirTela, campoPorRotulo, lerInconsistencias, telaViva, clicarIcone, esperarPostback, esperarTexto, irAoTopo,
   opcaoQueComeca, preencherCampo, salvarDump, selecionarPorTexto,
 } from "./portal";
 
@@ -198,6 +198,19 @@ export async function salvarGuia(
 /** Passo "finalizar_guia": lápis → "Guia N finalizada com sucesso." */
 export async function finalizarGuia(tela: TelaAberta, numero: string, config: ConfigGeap, dialogos: Dialogos): Promise<void> {
   const page = [tela.form, tela.barra];
+  // A barra envia o formulário inteiro (AcaoToolBar(7)) e o portal converte os
+  // números do Contratado Executante: valor vazio quebra no servidor ("Input
+  // string was not in a correct format", 4º teste real). Espera a página
+  // assentar e confere os campos ANTES de clicar.
+  await esperarPostback(tela.form, config);
+  await tela.form.waitForLoadState("networkidle", { timeout: config.postbackTimeoutMs }).catch(() => {});
+  const ruins = await camposExecutanteRuins(tela.form);
+  if (ruins.length) {
+    throw new ErroGeap(
+      "finalizar_guia",
+      `Antes de finalizar, o Contratado Executante está incompleto (${ruins.join("; ")}). Não cliquei em Finalizar; a guia ${numero} segue Em Digitação.`
+    );
+  }
   await irAoTopo(tela.form);
   dialogos.esperarConfirmacao(true);
   try {
@@ -220,9 +233,34 @@ export async function finalizarGuia(tela: TelaAberta, numero: string, config: Co
 /** O que o portal disse quando não veio a mensagem de sucesso (inconsistências e aviso). */
 async function motivoDoPortal(tela: TelaAberta, dialogos: Dialogos): Promise<string> {
   const partes: string[] = [];
+  const erroServidor = await lerErroDoServidor(tela.form);
+  if (erroServidor) partes.push(erroServidor);
   const inc = await lerInconsistencias(tela.form);
   if (inc) partes.push(`Inconsistências do portal: "${inc}".`);
   const aviso = dialogos.ultimos[dialogos.ultimos.length - 1];
   if (aviso) partes.push(`Último aviso do portal: "${aviso.replace(/\s+/g, " ").trim().slice(0, 300)}".`);
   return partes.length ? " " + partes.join(" ") : "";
+}
+
+/** Campos numéricos do Contratado Executante que o Finalizar converte (vazio/não numérico = problema). */
+async function camposExecutanteRuins(form: Tela): Promise<string[]> {
+  const campos: [string, string][] = [
+    ["#ContratadoExecutanteUC1_hdfCodPrestador", "código do prestador (oculto)"],
+    ["#ContratadoExecutanteUC1_hdfCodPrestadorTS", "código interno do prestador (oculto)"],
+    ["#ContratadoExecutanteUC1_CNESUC_txtCNES", "31 - CNES"],
+  ];
+  const ruins: string[] = [];
+  for (const [css, nome] of campos) {
+    const loc = telaViva(form).locator(css).first();
+    if ((await loc.count()) === 0) continue; // tela sem o campo: não há o que conferir
+    const v = (await loc.inputValue().catch(() => "")).trim();
+    if (!/^\d+$/.test(v)) ruins.push(`${nome} = "${v}"`);
+  }
+  return ruins;
+}
+
+/** Página "Server Error" do portal: texto do erro e onde quebrou. */
+async function lerErroDoServidor(form: Tela): Promise<string> {
+  const corpo = await telaViva(form).locator("body").innerText({ timeout: 3000 }).catch(() => "");
+  return resumirErroServidor(corpo);
 }
