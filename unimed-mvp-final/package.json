@@ -7,20 +7,21 @@
     "build": "tsc",
     "autorizar": "ts-node src/index.ts",
     "verifica-scsaude": "ts-node test/verifica-situacao-scsaude.ts",
-    "dev": "ts-node-dev --respawn src/index.ts"
+    "dev": "ts-node-dev --respawn src/index.ts",
+    "test:geap": "node --require ts-node/register --test src/geap/regras.test.ts"
   },
   "dependencies": {
-    "playwright": "^1.49.0",
     "dotenv": "^16.4.5",
     "pino": "^9.5.0",
     "pino-pretty": "^11.3.0",
+    "playwright": "^1.49.0",
     "yargs": "^17.7.2"
   },
   "devDependencies": {
     "@types/node": "^22.9.0",
     "@types/yargs": "^17.0.33",
-    "typescript": "^5.6.3",
     "ts-node": "^10.9.2",
-    "ts-node-dev": "^2.0.0"
+    "ts-node-dev": "^2.0.0",
+    "typescript": "^5.6.3"
   }
 }

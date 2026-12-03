@@ -1,0 +1,104 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import {
+  formatarValorBR, lerValorBR, precisaDigitarDescricao, nomesConferem, escolherReferenciaMaisRecente,
+  extrairProtocolo, extrairNumeroGuiaGerada, extrairNumeroGuiaFinalizada, extrairNumeroLote,
+  opcaoUfPorSigla, totalEsperado, mensagemRetomada, problemasDoPayload, agoraIsoBrasilia,
+} from "./regras";
+import { PayloadGeap } from "./tipos";
+
+test("valor no formato do portal: vírgula, duas casas, sem milhar", () => {
+  assert.equal(formatarValorBR(66), "66,00");
+  assert.equal(formatarValorBR(99), "99,00");
+  assert.equal(formatarValorBR(1200), "1200,00");
+  assert.equal(formatarValorBR(66.5), "66,50");
+  assert.equal(formatarValorBR(0.1 + 0.2), "0,30");
+  assert.throws(() => formatarValorBR(Number.NaN));
+  assert.equal(lerValorBR("1.200,00"), 1200);
+  assert.equal(lerValorBR("R$ 198,00"), 198);
+  assert.equal(lerValorBR(""), null);
+});
+
+test("descrição: típico o portal preenche; ABA e neuro digitam", () => {
+  assert.equal(precisaDigitarDescricao("tipico"), false);
+  assert.equal(precisaDigitarDescricao("aba"), true);
+  assert.equal(precisaDigitarDescricao("neuro"), true);
+});
+
+test("referência mais recente pela data, não pela posição", () => {
+  assert.equal(escolherReferenciaMaisRecente(["", "12/2026", "11/2026", "10/2026"]), "12/2026");
+  assert.equal(escolherReferenciaMaisRecente(["11/2026", "01/2027", "12/2026"]), "01/2027");
+  assert.equal(escolherReferenciaMaisRecente(["Selecione", "13/2026", ""]), null);
+  assert.equal(escolherReferenciaMaisRecente([]), null);
+});
+
+test("protocolo extraído do texto do alerta", () => {
+  const alerta = "Lote enviado com sucesso para análise da Operadora!\nGuarde o número.\nProtocolo nº.203118385";
+  assert.equal(extrairProtocolo(alerta), "203118385");
+  assert.equal(extrairProtocolo("Protocolo n.º 203118385"), "203118385");
+  assert.equal(extrairProtocolo("Protocolo: 203118385"), "203118385");
+  assert.equal(extrairProtocolo("Lote enviado com sucesso"), null);
+});
+
+test("números de guia e lote das mensagens do portal", () => {
+  assert.equal(extrairNumeroGuiaGerada("Guia 3525260 gerada com sucesso."), "3525260");
+  assert.equal(extrairNumeroGuiaFinalizada("Guia 3525260 finalizada com sucesso."), "3525260");
+  assert.equal(extrairNumeroLote("Lote(s) 718908, gerado(s) com sucesso"), "718908");
+  assert.equal(extrairNumeroGuiaGerada("Erro ao gravar"), null);
+});
+
+test("nome do portal confere com o da guia sem acento, caixa e espaços", () => {
+  assert.equal(nomesConferem("JOÃO  DA SILVA ", "Joao da Silva"), true);
+  assert.equal(nomesConferem("MARIA SOUZA", "MARIA SOUSA"), false);
+  assert.equal(nomesConferem("", ""), false);
+});
+
+test("UF pela sigla no fim da opção", () => {
+  const ops = ["", "41 - Paraná PR", "42 - Santa Catarina SC", "43 - Rio Grande do Sul RS"];
+  assert.equal(opcaoUfPorSigla(ops, "sc"), "42 - Santa Catarina SC");
+  assert.equal(opcaoUfPorSigla(ops, "SP"), null);
+  assert.equal(opcaoUfPorSigla(ops, "S"), null);
+});
+
+test("total esperado = datas × valor", () => {
+  assert.equal(totalEsperado(["11/11/2026", "18/11/2026", "25/11/2026"], 66), 198);
+});
+
+test("trava anti-duplicação: com número de guia, não cria outra", () => {
+  assert.equal(mensagemRetomada({ numero_guia_prestador: null }), null);
+  assert.equal(mensagemRetomada({ numero_guia_prestador: "  " }), null);
+  assert.equal(mensagemRetomada(null), null);
+  assert.equal(
+    mensagemRetomada({ numero_guia_prestador: "3525260" }),
+    "Guia já criada no portal (número 3525260). Precisa conferência manual antes de reprocessar."
+  );
+});
+
+const payloadOk = (): PayloadGeap => ({
+  job_id: "00000000-0000-0000-0000-000000000000",
+  operadora: "GEAP",
+  tipo_robo: "execucao",
+  guia: {
+    data_autorizacao: "01/10/2026", senha: "123", numero_carteira: "0000000000000000",
+    nome_beneficiario: "PACIENTE TESTE", codigo_operadora: "20055633",
+    profissional_solicitante: { nome: "MEDICO TESTE", conselho: "CRM", numero_conselho: "1", uf: "SC" },
+    data_solicitacao: "01/10/2026", codigo_procedimento: "50001183", qtde_solicitada: 4, qtde_autorizada: 4,
+  },
+  procedimento: { tipo: "tipico", codigo: "50001183", descricao: null, valor_unitario: 66 },
+  datas_execucao: ["11/11/2026", "18/11/2026"],
+  anexo_guia: { storage_bucket: "documentos", storage_path: "x/guia.jpg", nome_arquivo: "guia.jpg" },
+});
+
+test("payload: válido passa; ABA sem descrição e datas demais não", () => {
+  assert.deepEqual(problemasDoPayload(payloadOk()), []);
+  const aba = payloadOk();
+  aba.procedimento.tipo = "aba";
+  assert.ok(problemasDoPayload(aba).some(p => p.includes("descrição")));
+  const demais = payloadOk();
+  demais.datas_execucao = ["01/11/2026", "02/11/2026", "03/11/2026", "04/11/2026", "05/11/2026"];
+  assert.ok(problemasDoPayload(demais).some(p => p.includes("autorizadas")));
+});
+
+test("ISO com fuso -03:00", () => {
+  assert.equal(agoraIsoBrasilia(new Date("2026-12-03T15:30:00Z")), "2026-12-03T12:30:00-03:00");
+});
