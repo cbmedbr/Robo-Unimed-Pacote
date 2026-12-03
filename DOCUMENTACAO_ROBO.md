@@ -877,6 +877,9 @@ mensagem em português simples, números parciais preservados.
 - **Senha (5):** o portal recusa senha cancelada com o aviso "Senha cancelada." — não há o que o robô faça; a guia
   precisa ser conferida no portal/CRM.
 - **Avisos do portal:** campo recusado com `alert()` sai na mensagem de erro como `O portal avisou: "..."`.
+- **tsx x navegador (terceiro teste real):** o servidor roda o robô com tsx (esbuild), que injeta `__name(...)` nas
+  funções nomeadas; dentro do navegador isso não existe e o `evaluate()` quebrava. `executar.ts` define um
+  `__name` neutro por `context.addInitScript`. O ensaio roda com o mesmo tsx do servidor para não divergir.
 - **Barra (segundo teste real):** ícones achados pelo `title` (`\bSalvar\b`, `\bFinalizar\b`, `\bExecutar\b`) no
   iframe `toolbarMvcToAsp`, procurado de novo pelo nome se o portal o trocar (`procurarIcone`); o ensaio confere
   que Salvar e Finalizar seriam achados, sem clicar. Sem "gerada/finalizada com sucesso", o texto do painel de

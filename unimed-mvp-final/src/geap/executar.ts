@@ -84,6 +84,12 @@ export async function executarGeap(input: InputGeap, opcoes: OpcoesExecucaoGeap 
     console.log(`[geap ${jobId}] abrindo o navegador${opcoes.ensaio ? " (ENSAIO: para antes de salvar)" : ""}`);
     browser = await abrirNavegador(cfg.headless);
     const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    // O servidor abre o robô com tsx (esbuild), que embrulha funções com nome em
+    // `__name(...)`. Esse ajudante não existe DENTRO do navegador: toda função
+    // mandada por evaluate() quebrava ("__name is not defined") e o robô dizia
+    // "não achei o ícone de salvar" (2º e 3º testes reais, 03/12/2026). Define um
+    // __name que não faz nada em toda página e iframe, antes do script do portal.
+    await context.addInitScript({ content: "globalThis.__name = globalThis.__name || function (f) { return f; };" });
     page = await context.newPage();
     page.setDefaultTimeout(cfg.acaoTimeoutMs);
     page.setDefaultNavigationTimeout(cfg.navegacaoTimeoutMs);

@@ -6,6 +6,18 @@
 
 ## 03/12/2026
 
+### GEAP: terceiro teste real — "__name is not defined" dentro do navegador (tsx)
+**Arquivos:** `unimed-mvp-final/src/geap/executar.ts`, `unimed-mvp-final/package.json`, `DOCUMENTACAO_ROBO.md`
+
+"Tentar de novo" parou de novo em `salvar_guia` sem clicar (**guia NÃO criada**, nº vazio). O ensaio achava o
+ícone porque rodava com ts-node; o servidor abre o robô com **tsx** (esbuild), que embrulha funções com nome em
+`__name(...)` — ajudante que não existe dentro do navegador. Toda função mandada por `evaluate()` com função
+interna nomeada quebrava ("ReferenceError: __name is not defined"; reproduzido com tsx). Corrigido com
+`context.addInitScript` que define um `__name` neutro em toda página e iframe. O `npm run geap:ensaio` passa a
+rodar com o tsx do servidor (igual ao job real). Confirmado: Salvar e Finalizar achados sob tsx, nada clicado.
+
+---
+
 ### GEAP: segundo teste real parou em salvar_guia — padrões da barra estavam quebrados
 **Arquivos:** `unimed-mvp-final/src/geap/{seletores,portal,guia,executar}.ts`, `unimed-mvp-final/src/geap/regras.test.ts`, `DOCUMENTACAO_ROBO.md`
 
