@@ -877,7 +877,7 @@ mensagem em português simples, números parciais preservados.
 ### 11.4 Senha e configuração
 
 `GEAP_SENHA` no `.env` do `servidor-local` (o servidor repassa ao robô) e, para o ensaio, no `.env` do
-`unimed-mvp-final`. **A senha da GEAP termina em `#`: tem que ficar entre aspas** (`GEAP_SENHA="..."`), senão o
+`unimed-mvp-final`. **Senha com `#` tem que ficar entre aspas** (`GEAP_SENHA="..."`), senão o
 dotenv corta no `#` e o portal só diz que não aceitou. O robô recusa com essa instrução quando acha `#` sem aspas
 na linha, e o servidor avisa ao subir. Vazia: o servidor sobe e os outros robôs seguem iguais; o job GEAP para em `login` com
 aviso. Opcionais: `GEAP_URL`, `GEAP_PASSO_TIMEOUT_MS`, `GEAP_ACAO_TIMEOUT_MS`, `GEAP_NAVEGACAO_TIMEOUT_MS`,
