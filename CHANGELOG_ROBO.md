@@ -6,6 +6,14 @@
 
 ## 03/12/2026
 
+### GEAP: colunas do erro com os nomes do banco (erro_passo, erro_mensagem)
+**Arquivos:** `servidor-local/src/geap-executor.ts`, `DOCUMENTACAO_ROBO.md`
+
+O servidor gravava `passo_erro` e `mensagem_erro`, que não existem em `geap_execucao_jobs` (o CRM criou
+`erro_passo` e `erro_mensagem`): o UPDATE de "pegar o job" era recusado e o job nunca rodava. Trocado em todos
+os lugares. Conferido com a seção 5 do contrato do CRM: o servidor também deixou de gravar `tentativa` (o
+gatilho do CRM soma sozinho) e passou a gravar `pego_em`.
+
 ### GEAP: robô de execução de guias SP/SADT (em teste, branch feat/robo-geap-execucao)
 **Arquivos:** `unimed-mvp-final/src/geap/*` (novo), `unimed-mvp-final/src/index.ts` (comando `geap-executar`),
 `unimed-mvp-final/package.json` (`geap:ensaio`, `test:geap`), `unimed-mvp-final/ensaio/payload.exemplo.json`,

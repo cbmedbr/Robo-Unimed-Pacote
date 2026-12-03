@@ -778,10 +778,16 @@ impresso e são ajustados no modo ensaio (abaixo).
 
 - O CRM cria linhas em `geap_execucao_jobs` (`status = 'pendente'`) e chama `POST /geap/executar` com
   `{"jobIds": ["uuid", ...]}`. Resposta imediata `202 {aceitos, recusados, fila}`; só jobs `pendente` entram.
-- Colunas usadas: `id, status, payload (jsonb), resultado (jsonb), numero_guia_prestador, numero_lote,
-  numero_protocolo, passo_erro, mensagem_erro, tentativa, worker_id, iniciado_em, concluido_em`.
-- Status que o servidor grava: `executando` (ao pegar; `worker_id` = PC-pid, `tentativa` + 1),
-  `concluida` ou `erro`. O CRM documenta o mesmo em `docs/robo-geap-contrato.md`.
+- Colunas que o robô LÊ: `id, status, payload (jsonb), tentativa, numero_guia_prestador, numero_lote,
+  numero_protocolo`.
+- Colunas que o robô GRAVA — só estas, pela seção 5 do contrato do CRM (`docs/robo-geap-contrato.md`):
+  `status, worker_id, pego_em, iniciado_em, concluido_em, duracao_ms, resultado, numero_guia_prestador,
+  numero_lote, numero_protocolo, recibo_aceito, anexo_enviado, erro_passo, erro_mensagem`. Os nomes do erro
+  são `erro_passo` e `erro_mensagem` (até 03/12 o servidor mandava `passo_erro`/`mensagem_erro`, que não
+  existem: o banco recusava o UPDATE de pegar o job e ele nunca rodava).
+- Status que o servidor grava: `executando` (ao pegar; `worker_id` = PC-pid, `pego_em`/`iniciado_em`),
+  `concluida` ou `erro`. `tentativa` NÃO é gravada pelo robô: o gatilho do CRM soma 1 quando o status vira
+  `executando`.
 - Payload: `guia` (campos 4, 5, 8, 10, 13, 15–18, 22, 25, 27, 28), `procedimento` (`tipo` tipico/aba/neuro,
   `codigo`, `descricao`, `valor_unitario`), `datas_execucao` (dd/mm/aaaa, na ordem) e `anexo_guia`
   (`storage_bucket`, `storage_path`, `nome_arquivo`). Exemplo fictício: `unimed-mvp-final/ensaio/payload.exemplo.json`.

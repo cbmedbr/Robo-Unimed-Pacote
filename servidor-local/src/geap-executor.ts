@@ -79,8 +79,8 @@ async function encerrarComErro(id: string, passo: string, mensagem: string, nume
   const resultado = { status: "erro", passo, mensagem, ...numeros, ...extra };
   await gravar(id, {
     status: "erro",
-    passo_erro: passo,
-    mensagem_erro: mensagem,
+    erro_passo: passo,
+    erro_mensagem: mensagem,
     resultado,
     concluido_em: new Date().toISOString(),
   });
@@ -116,15 +116,19 @@ export async function executarJobGeap(id: string): Promise<void> {
   }
 
   // Pega o job só se ainda estiver pendente (outro PC pode ter pego).
+  // Só colunas que o contrato deixa o robô gravar (docs/robo-geap-contrato.md,
+  // seção 5, no CRM). `tentativa` NÃO: o gatilho do CRM soma 1 sozinho quando
+  // o status vira "executando".
+  const agora = new Date().toISOString();
   const { data: pego } = await supabase
     .from(TABELA)
     .update({
       status: "executando",
-      iniciado_em: new Date().toISOString(),
+      pego_em: agora,
+      iniciado_em: agora,
       worker_id: WORKER_ID,
-      tentativa: (job.tentativa ?? 0) + 1,
-      passo_erro: null,
-      mensagem_erro: null,
+      erro_passo: null,
+      erro_mensagem: null,
     })
     .eq("id", id)
     .eq("status", "pendente")
@@ -163,8 +167,8 @@ export async function executarJobGeap(id: string): Promise<void> {
       await gravar(id, {
         status: "concluida",
         resultado: r,
-        passo_erro: null,
-        mensagem_erro: null,
+        erro_passo: null,
+        erro_mensagem: null,
         concluido_em: new Date().toISOString(),
       });
       console.log(`[geap ${id}] concluída`);
