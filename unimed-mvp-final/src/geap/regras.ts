@@ -129,7 +129,7 @@ export function mensagemRetomada(numeros: Partial<NumerosGeap> | null | undefine
 const DATA_BR = /^\d{2}\/\d{2}\/\d{4}$/;
 
 /** Confere o payload antes de abrir o navegador. Lista de problemas (vazia = ok). */
-export function problemasDoPayload(p: PayloadGeap | null | undefined): string[] {
+export function problemasDoPayload(p: PayloadGeap | null | undefined, agora: Date = new Date()): string[] {
   if (!p) return ["Payload vazio."];
   const prob: string[] = [];
   const g = p.guia;
@@ -156,7 +156,36 @@ export function problemasDoPayload(p: PayloadGeap | null | undefined): string[] 
   if (Number(g.qtde_autorizada) > 0 && (p.datas_execucao?.length ?? 0) > Number(g.qtde_autorizada)) {
     prob.push(`Mais datas de execução (${p.datas_execucao.length}) do que sessões autorizadas (${g.qtde_autorizada}).`);
   }
+  // O portal recusa data depois de hoje ("Data inválida. A data não deve ser
+  // superior ao dia de hoje.") e apaga o campo. Primeiro teste real (03/12/2026):
+  // a guia veio com data da autorização em 2027 — leitura errada da foto.
+  const hoje = hojeBrasilia(agora);
+  const futura = (d: string | undefined) => DATA_BR.test(d ?? "") && chaveData(d!) > hoje;
+  if (futura(g.data_autorizacao)) {
+    prob.push(
+      `A data da autorização (campo 4) está no futuro: ${g.data_autorizacao}. O portal não aceita. Confira na foto da guia (pode ter sido lida a validade da senha, campo 6) e corrija a guia no CRM.`
+    );
+  }
+  if (futura(g.data_solicitacao)) {
+    prob.push(`A data da solicitação (campo 22) está no futuro: ${g.data_solicitacao}. Confira na foto da guia e corrija no CRM.`);
+  }
+  const execFuturas = (p.datas_execucao ?? []).filter(futura);
+  if (execFuturas.length) {
+    prob.push(`Data de sessão no futuro: ${execFuturas.join(", ")}. Só dá para executar sessão que já aconteceu.`);
+  }
   return prob;
+}
+
+/** "dd/mm/aaaa" → número aaaammdd, para comparar datas. */
+export function chaveData(d: string): number {
+  const [dd, mm, aaaa] = d.split("/").map(Number);
+  return aaaa * 10000 + mm * 100 + dd;
+}
+
+/** Hoje em Brasília como aaaammdd. */
+export function hojeBrasilia(agora: Date = new Date()): number {
+  const iso = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(agora); // aaaa-mm-dd
+  return Number(iso.replace(/-/g, ""));
 }
 
 /** Data e hora de agora em ISO com o fuso de Brasília (-03:00). */

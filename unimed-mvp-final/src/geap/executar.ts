@@ -76,7 +76,7 @@ export async function executarGeap(input: InputGeap, opcoes: OpcoesExecucaoGeap 
   if (retomada && !opcoes.ensaio) return erro("retomada", retomada);
 
   const problemas = problemasDoPayload(p);
-  if (problemas.length) return erro("criar_guia", `Dados da guia incompletos: ${problemas.join(" ")}`);
+  if (problemas.length) return erro("criar_guia", `Dados da guia com problema: ${problemas.join(" ")}`);
 
   try {
     config = carregarConfigGeap({ ensaio: opcoes.ensaio, dumpTelasDir: opcoes.dumpTelasDir });

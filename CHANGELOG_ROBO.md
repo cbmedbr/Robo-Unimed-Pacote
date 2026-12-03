@@ -6,6 +6,20 @@
 
 ## 03/12/2026
 
+### GEAP: primeiro teste real parou no campo 4 — data no futuro barrada antes do portal
+**Arquivos:** `unimed-mvp-final/src/geap/{regras,portal,executar}.ts`, `unimed-mvp-final/src/geap/regras.test.ts`, `DOCUMENTACAO_ROBO.md`
+
+Primeiro job real parou em `criar_guia`: "4 - Data da Autorização não ficou preenchido". Reproduzido no ensaio
+(nada salvo): o portal responde "Data inválida. A data não deve ser superior ao dia de hoje." e apaga o campo —
+a guia veio do CRM com data da autorização em 2027 (leitura errada da foto). Com a data trocada só no ensaio, o
+campo 5 foi recusado com "Senha cancelada." (senha da guia cancelada na GEAP ou lida errada). Mudanças: o robô
+barra antes de abrir o navegador data da autorização, da solicitação ou de sessão depois de hoje (Brasília), com
+mensagem do que conferir; quando o portal recusa um campo com aviso, o texto do aviso entra na mensagem de erro
+("O portal avisou: ..."); prefixo "Dados da guia com problema". Nada muda no servidor: o robô é aberto de novo a
+cada job, então o código novo vale no próximo job sem reiniciar.
+
+---
+
 ### Servidor: chaves para PC de teste (VERIFICACAO_AUTOMATICA e SOMENTE_GEAP)
 **Arquivos:** `servidor-local/src/{config,index,senha-versao}.ts`, `servidor-local/.env.example`, `DOCUMENTACAO_ROBO.md`
 

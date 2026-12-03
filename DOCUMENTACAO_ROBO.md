@@ -871,6 +871,12 @@ mensagem em português simples, números parciais preservados.
   Imprimir, **Finalizar** (`finalizar.gif`); antes, só Limpar e Executar. Clique pelo `title`.
 - **Login:** o botão fica em "Entrando..." alguns segundos; o robô espera o card "Portal TISS" ou o botão voltar
   a "Entrar" (senha recusada).
+- **Datas (primeiro teste real, 03/12/2026):** o portal recusa data depois de hoje ("Data inválida. A data não deve
+  ser superior ao dia de hoje.") e apaga o campo. O robô barra antes de abrir o navegador (`problemasDoPayload`)
+  data da autorização (4), da solicitação (22) ou de sessão no futuro, com a instrução de conferir a foto.
+- **Senha (5):** o portal recusa senha cancelada com o aviso "Senha cancelada." — não há o que o robô faça; a guia
+  precisa ser conferida no portal/CRM.
+- **Avisos do portal:** campo recusado com `alert()` sai na mensagem de erro como `O portal avisou: "..."`.
 - **Ainda não visto no portal:** as telas dos passos 3 a 8 (salvar, finalizar, lote, envio, recibo, anexo). Os
   seletores delas seguem pelo rótulo/título da coluna e serão confirmados no primeiro teste real.
 

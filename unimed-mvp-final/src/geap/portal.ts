@@ -80,6 +80,7 @@ export async function preencherCampo(
   valor: string,
   opcoes: { limparAntes?: boolean; conferir?: boolean } = {}
 ): Promise<void> {
+  const inicio = Date.now();
   for (let tentativa = 1; tentativa <= 3; tentativa++) {
     const campo = (await localizar()).first();
     try {
@@ -97,8 +98,17 @@ export async function preencherCampo(
     const atual = await (await localizar()).first().inputValue({ timeout: config.acaoTimeoutMs }).catch(() => "");
     if (valorConfere(atual, valor)) return;
   }
-  throw new ErroGeap(passo, `O campo "${rotulo}" não ficou preenchido depois de 3 tentativas.`);
+  // O portal costuma recusar o valor com um alert() e apagar o campo: o texto
+  // do aviso é o que diz o porquê (ex.: data inválida).
+  const aviso = ultimoAvisoPortal && ultimoAvisoPortal.em >= inicio ? ultimoAvisoPortal.texto.replace(/\s+/g, " ").trim() : "";
+  throw new ErroGeap(
+    passo,
+    `O campo "${rotulo}" não ficou preenchido depois de 3 tentativas.` + (aviso ? ` O portal avisou: "${aviso}".` : "")
+  );
 }
+
+/** Último alert/confirm do portal (texto e hora), para explicar um campo recusado. */
+export let ultimoAvisoPortal: { texto: string; em: number } | null = null;
 
 /** Escolhe uma opção de <select> pelo TEXTO (nunca pelo índice) e confere. */
 export async function selecionarPorTexto(
@@ -225,6 +235,7 @@ export class Dialogos {
   }
   private async tratar(d: Dialog) {
     this.ultimos.push(d.message());
+    ultimoAvisoPortal = { texto: d.message(), em: Date.now() };
     try {
       if (d.type() === "confirm" && !this.aceitarConfirmacao) await d.dismiss();
       else await d.accept();

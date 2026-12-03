@@ -122,3 +122,23 @@ test("valor do campo confere com o que o portal formatou", async () => {
   assert.equal(valorConfere("000011112222334", "000011112222333"), false);
   assert.equal(valorConfere("PACIENTE X", "paciente  x"), true);
 });
+
+test("data no futuro é barrada antes do portal (o portal recusa e apaga o campo)", () => {
+  const agora = new Date("2026-12-03T15:00:00Z"); // 03/12/2026 em Brasília
+  const p = payloadOk();
+  assert.deepEqual(problemasDoPayload(p, agora), []);
+  const futuro = payloadOk();
+  futuro.guia.data_autorizacao = "15/02/2027";
+  const prob = problemasDoPayload(futuro, agora);
+  assert.equal(prob.length, 1);
+  assert.ok(prob[0].includes("campo 4") && prob[0].includes("15/02/2027") && prob[0].includes("futuro"));
+  const sol = payloadOk();
+  sol.guia.data_solicitacao = "04/12/2026";
+  assert.ok(problemasDoPayload(sol, agora).some(x => x.includes("campo 22")));
+  const exec = payloadOk();
+  exec.datas_execucao = ["11/11/2026", "10/12/2026"];
+  assert.ok(problemasDoPayload(exec, agora).some(x => x.includes("10/12/2026")));
+  const hoje = payloadOk();
+  hoje.guia.data_autorizacao = "03/12/2026";
+  assert.deepEqual(problemasDoPayload(hoje, agora), []);
+});
