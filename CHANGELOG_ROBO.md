@@ -4,6 +4,22 @@
 
 ---
 
+## 03/12/2026
+
+### GEAP: robô de execução de guias SP/SADT (em teste, branch feat/robo-geap-execucao)
+**Arquivos:** `unimed-mvp-final/src/geap/*` (novo), `unimed-mvp-final/src/index.ts` (comando `geap-executar`),
+`unimed-mvp-final/package.json` (`geap:ensaio`, `test:geap`), `unimed-mvp-final/ensaio/payload.exemplo.json`,
+`servidor-local/src/{geap-executor,geap-regras,geap-regras.test}.ts` (novos), `servidor-local/src/{index,config}.ts`,
+`servidor-local/package.json` (`test`), `.env.example` dos dois, `.gitignore`, `DOCUMENTACAO_ROBO.md`
+
+Novo `POST /geap/executar {jobIds}` para a tabela `geap_execucao_jobs` do CRM. O robô digita a guia com uma
+linha por sessão, salva, finaliza, gera e envia o lote, confere o recibo e anexa a foto da guia. Trava
+anti-duplicação (job com número de guia não roda), números gravados na hora, um job por vez. `GEAP_SENHA`
+opcional: só o robô GEAP exige. Modo ensaio para antes do disquete. Robôs Unimed, SC Saúde e Casacaresc sem
+mudança. Detalhes na seção 11 da documentação.
+
+---
+
 ## 19/11/2026
 
 ### Casacaresc: guia aprovada depois sai com os dados certos; PC sem senha nao trava a checagem

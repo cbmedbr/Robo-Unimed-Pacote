@@ -766,3 +766,104 @@ Robô **Python + Playwright** em `robo-casacaresc/`, disparado pelo mesmo servid
 - **Continua em análise:** limpa `erro_codigo`/`erro_mensagem` velhos do job (recado de checagem que falhou).
 - **Retorno do botão manual:** `POST /verificar/:jobId` devolve `situacao` (APROVADO, NEGADA, EM_ANALISE,
   NAO_ENCONTRADA, ERRO, SEM_SENHA) e `situacao_texto`, para o CRM dizer o resultado.
+
+## 11. Robô GEAP — execução de guias SP/SADT (03/12/2026, em teste)
+
+Executa no portal da GEAP (geap.topsaude.com.br) a guia SP/SADT que o CRM já conferiu: digita a guia com
+uma linha por sessão, salva, finaliza, gera e envia o lote, confere o recibo e anexa a foto da guia.
+**Ainda não testado contra o portal de verdade:** os seletores da primeira versão são pelo rótulo
+impresso e são ajustados no modo ensaio (abaixo).
+
+### 11.1 Contrato com o CRM
+
+- O CRM cria linhas em `geap_execucao_jobs` (`status = 'pendente'`) e chama `POST /geap/executar` com
+  `{"jobIds": ["uuid", ...]}`. Resposta imediata `202 {aceitos, recusados, fila}`; só jobs `pendente` entram.
+- Colunas usadas: `id, status, payload (jsonb), resultado (jsonb), numero_guia_prestador, numero_lote,
+  numero_protocolo, passo_erro, mensagem_erro, tentativa, worker_id, iniciado_em, concluido_em`.
+- Status que o servidor grava: `executando` (ao pegar; `worker_id` = PC-pid, `tentativa` + 1),
+  `concluida` ou `erro`. O CRM documenta o mesmo em `docs/robo-geap-contrato.md`.
+- Payload: `guia` (campos 4, 5, 8, 10, 13, 15–18, 22, 25, 27, 28), `procedimento` (`tipo` tipico/aba/neuro,
+  `codigo`, `descricao`, `valor_unitario`), `datas_execucao` (dd/mm/aaaa, na ordem) e `anexo_guia`
+  (`storage_bucket`, `storage_path`, `nome_arquivo`). Exemplo fictício: `unimed-mvp-final/ensaio/payload.exemplo.json`.
+- Resultado de sucesso: `{status: "concluida", numero_guia_prestador, numero_lote, numero_protocolo,
+  recibo_aceito: true, anexo_enviado: true, concluido_em (ISO -03:00)}`. Erro: `{status: "erro", passo,
+  mensagem, numero_guia_prestador, numero_lote, numero_protocolo}` + `screenshot_path`/`html_path` do dump.
+  `passo` ∈ `retomada | login | criar_guia | salvar_guia | finalizar_guia | gerar_lote | enviar_lote | recibo | anexo`.
+
+### 11.2 Travas
+
+- **Anti-duplicação:** job que já tem `numero_guia_prestador` NÃO abre o robô: erro passo `retomada`,
+  "Guia já criada no portal (número X). Precisa conferência manual antes de reprocessar." (servidor e robô
+  checam). O auto-reset de jobs travados do `index.ts` **não** mexe nesta tabela: voltar um job GEAP para
+  `pendente` sozinho poderia criar guia duplicada.
+- **Números na hora:** o robô imprime `@@GEAP_NUMEROS {...}` assim que lê cada número (guia logo depois de
+  salvar, lote logo depois de gerar, protocolo logo depois de enviar); o servidor grava na mesma hora.
+  Número já gravado nunca é apagado nem trocado (`numerosParaGravar`).
+- **Foto antes do portal:** o servidor baixa `anexo_guia` do Storage antes de abrir o robô; sem foto, erro
+  `anexo` sem tocar no portal. Arquivo temporário em `%TEMP%\geap-jobs\<job>.<ext>`, apagado no fim (também no erro).
+- **Um job por vez:** fila própria em `geap-executor.ts`; o job só é pego com `UPDATE ... WHERE status='pendente'`.
+- **Lote:** só a guia do job é marcada; se houver outra marcada, para (`gerar_lote`).
+- **Carteirinha:** o nome que o portal mostra no campo 10 tem que bater com `guia.nome_beneficiario` (sem
+  acento, caixa e espaços extras), senão para: "Carteirinha não confere com o nome do paciente".
+- **Antes de salvar:** linhas de execução = número de datas e 65 Total Geral = datas × valor unitário.
+- **Diálogos do navegador:** `alert` é aceito e guardado (o protocolo vem num alert); `confirm` é recusado,
+  exceto no clique da ação do passo (salvar, finalizar, gerar, enviar, processar).
+- **Sem dado de paciente no console:** o servidor só repassa as linhas `[geap <job>] ...`; stderr do robô
+  não vai para o console.
+
+### 11.3 Passo a passo no portal (`unimed-mvp-final/src/geap/`)
+
+1. `login` (`login.ts`): portalprestador → login.geap.com.br, código 20055633 + `GEAP_SENHA`, fecha até 2
+   avisos, card "Portal TISS" abre aba nova (geap.topsaude.com.br) — o robô segue nela.
+2. `criar_guia` (`guia.ts`): TISS > Digitação TISS > Guia de SP/SADT > Nova Guia > Criar Guia. Campos 4, 5, 8
+   (confere o 10), 13 = 20055633, 15, 16 = "06 - CRM...", 17, 18 = opção que termina com a UF, 19 = 225125
+   (precisa aparecer "Médico clínico"), 21 = "1 - Eletiva", 22, 24 = "22 - ...", 25, 26 (só aba/neuro digita),
+   27, 28, 29 = 20055633, 31 = CNES 9378715 (apaga o 9999999), 32 = "03 - Outras Terapias", 33 = "9 - Não
+   Acidentes", 91 = "01 - Ambulatorial". Execução: uma linha por data (37, 40 = "22 -", 41, 42 só aba/neuro,
+   43 = 1, 46 = 1,00, 47 = valor "66,00"); da 2ª em diante, ".: Incluir Procedimento :." de DENTRO de Dados
+   da Execução. Confere linhas e total.
+3. `salvar_guia`: disquete → "Guia N gerada com sucesso." (grava N na hora) e "(Em Digitação)".
+4. `finalizar_guia`: lápis → "Guia N finalizada com sucesso." e "(Digitação Concluída)".
+5. `gerar_lote` (`faturamento.ts`): TISS > Digitação TISS > Lote de Faturamento > Nova Remessa, Intercâmbio
+   "Não", marca só a linha com Nº Guia = N, engrenagem "Executar" → "Lote(s) L, gerado(s) com sucesso".
+6. `enviar_lote`: Pesquisar Remessas > Executar > linha Nº Lote = L e "Liberado para Emissão" > Enviar →
+   alert "... Protocolo nº.P" (lido e aceito).
+7. `recibo`: TISS > 2ª via recibo entrega, Referência mais recente pela data (`escolherReferenciaMaisRecente`),
+   procura o protocolo paginando (Próximo), rádio + Executar; exige "Recibo de Entrega de Arquivo - Aceito"
+   e "Não houve ocorrência de erros".
+8. `anexo`: TISS > Anexo Conta Medica, mesma Referência ("Lista de Nrs obtida"), NR = P ("Lista de Contas
+   obtida"), Conta = N, Tipo Anexo "AUTORIZAÇÃO PRÉVIA", Descrição "autorização", foto pelo input de arquivo
+   (sem diálogo do Windows), confere a miniatura, Processar → "Dados Salvos com sucesso" com NR e Conta.
+9. Grava o resultado de sucesso.
+
+**Recarregamento (postback):** todo campo preenchido recarrega a página (~1 s, rolagem volta ao topo). Depois
+de cada campo o robô espera (rede ociosa + sem postback ASP.NET/jQuery), **acha o campo de novo** e confere o
+valor; sumiu, preenche de novo (até 3 vezes, depois erro). Selects pelo texto da opção, nunca pelo índice.
+Campos pelo rótulo (`seletores.ts`) até o ensaio dar o `id` real (campo `css`, que tem prioridade); tabelas pelo
+título da coluna (`tabelas.ts`), nunca pela posição na tela. Tempo máximo por passo: `GEAP_PASSO_TIMEOUT_MS`
+(5 min); o job inteiro: `GEAP_TIMEOUT_MS` no servidor (30 min).
+
+**Erro:** print + HTML em `unimed-mvp-final/screenshots/geap-<job>-<passo>.{png,html}` (fora do git),
+mensagem em português simples, números parciais preservados.
+
+### 11.4 Senha e configuração
+
+`GEAP_SENHA` no `.env` do `servidor-local` (o servidor repassa ao robô) e, para o ensaio, no `.env` do
+`unimed-mvp-final`. Vazia: o servidor sobe e os outros robôs seguem iguais; o job GEAP para em `login` com
+aviso. Opcionais: `GEAP_URL`, `GEAP_PASSO_TIMEOUT_MS`, `GEAP_ACAO_TIMEOUT_MS`, `GEAP_NAVEGACAO_TIMEOUT_MS`,
+`GEAP_POSTBACK_TIMEOUT_MS`, `GEAP_TIMEOUT_MS`.
+
+### 11.5 Modo ensaio
+
+`cd unimed-mvp-final && npm run geap:ensaio` lê `ensaio/payload.json` (fora do git; copie o exemplo), abre o
+navegador visível, faz login e preenche a guia inteira (passos 1 e 2, com todas as linhas e a conferência do
+total), tira `ensaio/ensaio-final.png` e **para antes do disquete**: nada é salvo no portal e o Supabase não é
+tocado. O HTML de cada tela vai para `ensaio/dumps/` para mapear os seletores. `GEAP_ENSAIO_ESPERA_MS`
+(15 s) deixa a janela aberta no fim.
+
+### 11.6 Testes
+
+`cd unimed-mvp-final && npm run test:geap` (valor no formato do portal, descrição por tipo, referência mais
+recente, protocolo do alert, números das mensagens, nome, UF, total, trava anti-duplicação, payload) e
+`cd servidor-local && npm test` (marcador de números, nunca apagar número, trava, resultado, passo provável).
+Runner do próprio Node (`node:test`), sem dependência nova.
