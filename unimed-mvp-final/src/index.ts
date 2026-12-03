@@ -14,6 +14,8 @@ import { logger } from "./utils/logger";
 import { InputAutorizacaoScSaude, ResultadoScSaude } from "./scsaude/tipos";
 import { carregarConfigScSaude } from "./scsaude/config";
 import { executarAutorizacaoScSaude } from "./scsaude/autorizacao";
+import { executarGeap } from "./geap/executar";
+import { InputGeap } from "./geap/tipos";
 
 /**
  * Autorização no SC Saúde.
@@ -108,6 +110,27 @@ function traduzirParaOServidor(
     screenshot_path: r.comprovante_path ?? null,
     duracao_ms: r.duracao_ms ?? null,
   };
+}
+
+/**
+ * Execução de guia SP/SADT na GEAP (passos 1 a 9). Input = { payload,
+ * anexo_local_path, numeros_atuais } gravado pelo servidor. Os números saem
+ * no stdout assim que lidos (@@GEAP_NUMEROS) e o resultado depois de
+ * "=== RESULTADO ===", como nos outros comandos. Sem dado de paciente no log.
+ */
+async function comandoGeap(inputPath: string): Promise<void> {
+  let input: InputGeap;
+  try {
+    input = JSON.parse(fs.readFileSync(inputPath, "utf-8"));
+  } catch (err) {
+    console.log("\n=== RESULTADO ===");
+    console.log(JSON.stringify({ status: "erro", passo: "login", mensagem: "Não consegui ler o pedido do servidor.", numero_guia_prestador: null, numero_lote: null, numero_protocolo: null }, null, 2));
+    process.exit(1);
+  }
+  const resultado = await executarGeap(input);
+  console.log("\n=== RESULTADO ===");
+  console.log(JSON.stringify(resultado, null, 2));
+  process.exit(resultado.status === "concluida" ? 0 : 1);
 }
 
 async function comandoAutorizar(inputPath: string, dryRun: boolean): Promise<void> {
@@ -291,6 +314,17 @@ async function main() {
           })
     )
     .command(
+      "geap-executar",
+      "Executa guia SP/SADT na GEAP (digita, salva, lote, envio, recibo e anexo)",
+      (y) =>
+        y.option("input", {
+          alias: "i",
+          type: "string",
+          describe: "Caminho para o arquivo JSON de input",
+          demandOption: true,
+        })
+    )
+    .command(
       "scsaude",
       "Solicita autorização no portal do SC Saúde",
       (y) =>
@@ -306,7 +340,9 @@ async function main() {
 
   const comando = argv._[0] as string | undefined;
 
-  if (comando === "scsaude") {
+  if (comando === "geap-executar") {
+    await comandoGeap((argv as any).input as string);
+  } else if (comando === "scsaude") {
     await comandoScSaude((argv as any).input as string);
   } else if (comando === "executar-sessao") {
     await comandoExecutarSessao((argv as any).input as string);

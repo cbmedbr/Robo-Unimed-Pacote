@@ -48,10 +48,11 @@ export interface InputGeap {
   payload: PayloadGeap;
   /** Caminho local da foto da guia (baixada pelo servidor). Null no ensaio. */
   anexo_local_path: string | null;
+  /** Números que o job JÁ tinha no banco (trava anti-duplicação). */
+  numeros_atuais?: Partial<NumerosGeap>;
 }
 
 export type PassoGeap =
-  | "validacao"
   | "retomada"
   | "login"
   | "criar_guia"

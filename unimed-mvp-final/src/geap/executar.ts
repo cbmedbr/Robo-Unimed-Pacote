@@ -1,0 +1,150 @@
+import fs from "fs";
+import path from "path";
+import { Browser, chromium, Page } from "playwright";
+import { ConfigGeap, carregarConfigGeap } from "./config";
+import { ErroGeap, InputGeap, NumerosGeap, PassoGeap, ResultadoGeap } from "./tipos";
+import { agoraIsoBrasilia, mensagemRetomada, problemasDoPayload } from "./regras";
+import { Dialogos, comTempoMaximo, salvarDump } from "./portal";
+import { fazerLoginGeap } from "./login";
+import { finalizarGuia, preencherGuia, salvarGuia } from "./guia";
+import { conferirRecibo, enviarAnexo, enviarLote, gerarLote } from "./faturamento";
+
+/** Marcador que o servidor lê no stdout para gravar cada número NA HORA. */
+export const MARCADOR_NUMEROS = "@@GEAP_NUMEROS";
+
+export interface OpcoesExecucaoGeap {
+  /** Para antes do disquete: não salva nada no portal. */
+  ensaio?: boolean;
+  /** Onde gravar o HTML de cada tela (ensaio). */
+  dumpTelasDir?: string;
+  /** Onde gravar o print final do ensaio. */
+  screenshotEnsaio?: string;
+  /** Avisado assim que cada número é lido. Padrão: imprime o marcador. */
+  onNumeros?: (n: Partial<NumerosGeap>) => Promise<void> | void;
+  /** Ensaio: deixa a janela aberta este tempo antes de fechar, para olhar. */
+  esperaAntesDeFecharMs?: number;
+}
+
+export type ResultadoEnsaioGeap = { status: "ensaio_ok"; screenshot_path: string | null; html_dir: string | null };
+
+const imprimirNumeros = (n: Partial<NumerosGeap>) => {
+  console.log(`${MARCADOR_NUMEROS} ${JSON.stringify(n)}`);
+};
+
+/**
+ * Execução completa de uma guia GEAP (passos 1 a 9), ou o ensaio (1 e 2).
+ * Nunca levanta erro: devolve o resultado do contrato. Não imprime dado de
+ * paciente: os logs usam só o id do job.
+ */
+export async function executarGeap(input: InputGeap, opcoes: OpcoesExecucaoGeap = {}): Promise<ResultadoGeap | ResultadoEnsaioGeap> {
+  const p = input.payload;
+  const jobId = p?.job_id ?? "sem-id";
+  const onNumeros = opcoes.onNumeros ?? imprimirNumeros;
+  const numeros: NumerosGeap = {
+    numero_guia_prestador: input.numeros_atuais?.numero_guia_prestador ?? null,
+    numero_lote: input.numeros_atuais?.numero_lote ?? null,
+    numero_protocolo: input.numeros_atuais?.numero_protocolo ?? null,
+  };
+  let passo: PassoGeap = "login";
+  let browser: Browser | null = null;
+  let tiss: Page | null = null;
+  let page: Page | null = null;
+  let config: ConfigGeap | null = null;
+
+  const erro = (ps: PassoGeap, mensagem: string, dump: { screenshot_path: string | null; html_path: string | null } = { screenshot_path: null, html_path: null }): ResultadoGeap => ({
+    status: "erro", passo: ps, mensagem, ...numeros, ...dump,
+  });
+
+  // TRAVA ANTI-DUPLICAÇÃO: guia já criada no portal não é criada de novo.
+  const retomada = mensagemRetomada(numeros);
+  if (retomada && !opcoes.ensaio) return erro("retomada", retomada);
+
+  const problemas = problemasDoPayload(p);
+  if (problemas.length) return erro("criar_guia", `Dados da guia incompletos: ${problemas.join(" ")}`);
+
+  try {
+    config = carregarConfigGeap({ ensaio: opcoes.ensaio, dumpTelasDir: opcoes.dumpTelasDir });
+    const cfg = config;
+    console.log(`[geap ${jobId}] abrindo o navegador${opcoes.ensaio ? " (ENSAIO: para antes de salvar)" : ""}`);
+    browser = await chromium.launch({ headless: cfg.headless });
+    const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    page = await context.newPage();
+    page.setDefaultTimeout(cfg.acaoTimeoutMs);
+    page.setDefaultNavigationTimeout(cfg.navegacaoTimeoutMs);
+    new Dialogos(page);
+
+    passo = "login";
+    tiss = await comTempoMaximo(passo, cfg.passoTimeoutMs, () => fazerLoginGeap(context, page!, cfg));
+    tiss.setDefaultTimeout(cfg.acaoTimeoutMs);
+    tiss.setDefaultNavigationTimeout(cfg.navegacaoTimeoutMs);
+    const dialogos = new Dialogos(tiss);
+    if (cfg.dumpTelasDir) await salvarDump(tiss, cfg.dumpTelasDir, "tiss-inicio");
+    console.log(`[geap ${jobId}] login ok`);
+
+    passo = "criar_guia";
+    await comTempoMaximo(passo, cfg.passoTimeoutMs, () => preencherGuia(tiss!, p, cfg));
+    console.log(`[geap ${jobId}] guia preenchida e conferida`);
+
+    if (opcoes.ensaio) {
+      const destino = opcoes.screenshotEnsaio ?? path.resolve("ensaio", "ensaio-final.png");
+      fs.mkdirSync(path.dirname(destino), { recursive: true });
+      await tiss.screenshot({ path: destino, fullPage: true }).catch(() => {});
+      if (cfg.dumpTelasDir) await salvarDump(tiss, cfg.dumpTelasDir, "formulario-guia-preenchido");
+      console.log(`[geap ${jobId}] ENSAIO: parei antes do disquete. Nada foi salvo no portal.`);
+      if (opcoes.esperaAntesDeFecharMs) await tiss.waitForTimeout(opcoes.esperaAntesDeFecharMs);
+      return { status: "ensaio_ok", screenshot_path: fs.existsSync(destino) ? destino : null, html_dir: cfg.dumpTelasDir };
+    }
+
+    passo = "salvar_guia";
+    await comTempoMaximo(passo, cfg.passoTimeoutMs, () =>
+      salvarGuia(tiss!, cfg, dialogos, async (n) => {
+        numeros.numero_guia_prestador = n;
+        await onNumeros({ numero_guia_prestador: n });
+      })
+    );
+    const guia = numeros.numero_guia_prestador!;
+    console.log(`[geap ${jobId}] guia salva no portal`);
+
+    passo = "finalizar_guia";
+    await comTempoMaximo(passo, cfg.passoTimeoutMs, () => finalizarGuia(tiss!, guia, cfg, dialogos));
+
+    passo = "gerar_lote";
+    const lote = await comTempoMaximo(passo, cfg.passoTimeoutMs, () => gerarLote(tiss!, guia, cfg, dialogos));
+    numeros.numero_lote = lote;
+    await onNumeros({ numero_lote: lote });
+
+    passo = "enviar_lote";
+    const protocolo = await comTempoMaximo(passo, cfg.passoTimeoutMs, () => enviarLote(tiss!, lote, cfg, dialogos));
+    numeros.numero_protocolo = protocolo;
+    await onNumeros({ numero_protocolo: protocolo });
+
+    passo = "recibo";
+    const referencia = await comTempoMaximo(passo, cfg.passoTimeoutMs, () => conferirRecibo(tiss!, protocolo, cfg));
+
+    passo = "anexo";
+    if (!input.anexo_local_path) throw new ErroGeap("anexo", "O servidor não entregou a foto da guia para anexar.");
+    await comTempoMaximo(passo, cfg.passoTimeoutMs, () =>
+      enviarAnexo(tiss!, { referencia, protocolo, numeroGuia: guia, arquivo: input.anexo_local_path! }, cfg, dialogos)
+    );
+
+    console.log(`[geap ${jobId}] concluída`);
+    return {
+      status: "concluida",
+      numero_guia_prestador: guia,
+      numero_lote: lote,
+      numero_protocolo: protocolo,
+      recibo_aceito: true,
+      anexo_enviado: true,
+      concluido_em: agoraIsoBrasilia(),
+    };
+  } catch (e) {
+    const ps = e instanceof ErroGeap ? e.passo : passo;
+    const mensagem = e instanceof ErroGeap ? e.message : `Erro inesperado no passo "${passo}": ${(e as Error)?.message ?? e}`;
+    const pasta = config?.screenshotDir ?? "./screenshots";
+    const dump = await salvarDump(tiss ?? page, pasta, `geap-${jobId}-${ps}`);
+    console.log(`[geap ${jobId}] erro no passo ${ps}`);
+    return erro(ps, mensagem, dump);
+  } finally {
+    if (browser) await browser.close().catch(() => {});
+  }
+}

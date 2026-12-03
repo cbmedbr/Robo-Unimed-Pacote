@@ -8,7 +8,8 @@
     "autorizar": "ts-node src/index.ts",
     "verifica-scsaude": "ts-node test/verifica-situacao-scsaude.ts",
     "dev": "ts-node-dev --respawn src/index.ts",
-    "test:geap": "node --require ts-node/register --test src/geap/regras.test.ts"
+    "test:geap": "node --require ts-node/register --test src/geap/regras.test.ts",
+    "geap:ensaio": "ts-node src/geap/ensaio.ts"
   },
   "dependencies": {
     "dotenv": "^16.4.5",

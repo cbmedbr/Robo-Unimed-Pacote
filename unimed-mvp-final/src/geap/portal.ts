@@ -1,0 +1,285 @@
+import fs from "fs";
+import path from "path";
+import { Dialog, Locator, Page } from "playwright";
+import { ConfigGeap } from "./config";
+import { ErroGeap, PassoGeap } from "./tipos";
+import { normalizarTexto } from "./regras";
+
+/**
+ * Ajudantes do portal geap.topsaude.com.br.
+ *
+ * O ponto que manda em tudo: QUALQUER campo preenchido dispara um
+ * recarregamento (postback) de ~1s que volta a rolagem para o topo e recria os
+ * elementos. Por isso cada campo é localizado DE NOVO depois de cada
+ * recarregamento (nunca guardar o Locator de antes) e o valor é conferido.
+ */
+
+/** Espera o recarregamento do portal terminar: rede ociosa + sem postback assíncrono. */
+export async function esperarPostback(page: Page, config: ConfigGeap): Promise<void> {
+  await page.waitForTimeout(300);
+  await page.waitForLoadState("domcontentloaded", { timeout: config.postbackTimeoutMs }).catch(() => {});
+  await page.waitForLoadState("networkidle", { timeout: config.postbackTimeoutMs }).catch(() => {});
+  // ASP.NET AJAX (UpdatePanel): espera o postback assíncrono acabar, se houver.
+  const limite = Date.now() + config.postbackTimeoutMs;
+  while (Date.now() < limite) {
+    const ocupado = await page
+      .evaluate(() => {
+        const w = window as unknown as { Sys?: any; jQuery?: any };
+        const prm = w.Sys?.WebForms?.PageRequestManager?.getInstance?.();
+        const asp = prm ? prm.get_isInAsyncPostBack() : false;
+        const jq = w.jQuery ? w.jQuery.active > 0 : false;
+        return asp || jq || document.readyState !== "complete";
+      })
+      .catch(() => false);
+    if (!ocupado) break;
+    await page.waitForTimeout(200);
+  }
+  await page.waitForTimeout(200);
+}
+
+/** Comparação tolerante de valor de campo (máscaras de data, pontos, caixa). */
+export function valorConfere(atual: string, esperado: string): boolean {
+  const limpa = (t: string) => normalizarTexto(t).replace(/[^A-Z0-9]/g, "");
+  return limpa(atual) === limpa(esperado);
+}
+
+/**
+ * Preenche um campo e confere que o valor ficou lá depois do recarregamento.
+ * `localizar` é chamado de novo a cada tentativa. Até 3 tentativas.
+ */
+export async function preencherCampo(
+  page: Page,
+  config: ConfigGeap,
+  passo: PassoGeap,
+  rotulo: string,
+  localizar: () => Locator | Promise<Locator>,
+  valor: string,
+  opcoes: { limparAntes?: boolean; conferir?: boolean } = {}
+): Promise<void> {
+  for (let tentativa = 1; tentativa <= 3; tentativa++) {
+    const campo = (await localizar()).first();
+    try {
+      await campo.waitFor({ state: "visible", timeout: config.acaoTimeoutMs });
+      await campo.scrollIntoViewIfNeeded().catch(() => {});
+      await campo.click({ timeout: config.acaoTimeoutMs });
+      if (opcoes.limparAntes !== false) await campo.fill("");
+      await campo.fill(valor);
+      await campo.press("Tab");
+    } catch {
+      // campo recriado no meio do recarregamento: tenta de novo
+    }
+    await esperarPostback(page, config);
+    if (opcoes.conferir === false) return;
+    const atual = await (await localizar()).first().inputValue({ timeout: config.acaoTimeoutMs }).catch(() => "");
+    if (valorConfere(atual, valor)) return;
+  }
+  throw new ErroGeap(passo, `O campo "${rotulo}" não ficou preenchido depois de 3 tentativas.`);
+}
+
+/** Escolhe uma opção de <select> pelo TEXTO (nunca pelo índice) e confere. */
+export async function selecionarPorTexto(
+  page: Page,
+  config: ConfigGeap,
+  passo: PassoGeap,
+  rotulo: string,
+  localizar: () => Locator | Promise<Locator>,
+  escolher: (opcoes: string[]) => string | null
+): Promise<void> {
+  for (let tentativa = 1; tentativa <= 3; tentativa++) {
+    const sel = (await localizar()).first();
+    await sel.waitFor({ state: "visible", timeout: config.acaoTimeoutMs }).catch(() => {});
+    const opcoes = await sel.locator("option").allInnerTexts().catch(() => [] as string[]);
+    const alvo = escolher(opcoes.map(o => o.trim()));
+    if (!alvo) {
+      throw new ErroGeap(passo, `Não achei a opção certa em "${rotulo}".`);
+    }
+    await sel.selectOption({ label: alvo }).catch(() => {});
+    await esperarPostback(page, config);
+    const atual = await (await localizar())
+      .first()
+      .evaluate((el: HTMLSelectElement) => el.options[el.selectedIndex]?.text ?? "")
+      .catch(() => "");
+    if (normalizarTexto(atual) === normalizarTexto(alvo)) return;
+  }
+  throw new ErroGeap(passo, `Não consegui escolher a opção em "${rotulo}" depois de 3 tentativas.`);
+}
+
+/** Opção que começa com o texto dado (ex.: "1 - Eletiva"). */
+export const opcaoQueComeca = (inicio: string) => (opcoes: string[]) =>
+  opcoes.find(o => normalizarTexto(o).startsWith(normalizarTexto(inicio))) ?? null;
+
+/**
+ * Campo pelo RÓTULO impresso ao lado ("4 - Data da Autorização"): o primeiro
+ * input/select/textarea visível depois do texto. Serve enquanto o id real não
+ * estiver mapeado em seletores.ts (descoberto no ensaio).
+ */
+export function campoPorRotulo(
+  raiz: Page | Locator,
+  rotulo: string,
+  tipo: "input" | "select" | "textarea" = "input"
+): Locator {
+  const alvo =
+    tipo === "input"
+      ? "input[not(@type='hidden') and not(@type='button') and not(@type='submit') and not(@type='image') and not(@type='checkbox') and not(@type='radio')]"
+      : tipo;
+  const texto = rotulo.replace(/'/g, "");
+  return raiz.locator(
+    `xpath=//*[contains(normalize-space(text()), '${texto}')]/following::${alvo}[1]`
+  );
+}
+
+/** Abre um menu do portal pelos textos ("TISS" > "Digitação TISS" > ...). */
+export async function abrirMenu(
+  page: Page,
+  config: ConfigGeap,
+  passo: PassoGeap,
+  caminho: readonly (string | RegExp)[]
+): Promise<void> {
+  const itemDe = (t: string | RegExp) =>
+    (typeof t === "string" ? page.getByText(t, { exact: true }) : page.getByText(t)).locator("visible=true").first();
+  for (let i = 0; i < caminho.length; i++) {
+    const item = itemDe(caminho[i]);
+    try {
+      await item.waitFor({ state: "visible", timeout: config.acaoTimeoutMs });
+      if (i < caminho.length - 1) {
+        await item.hover();
+        await page.waitForTimeout(400);
+        // Menus que abrem só no clique.
+        const proximo = itemDe(caminho[i + 1]);
+        if (!(await proximo.isVisible().catch(() => false))) await item.click();
+      } else {
+        await item.click();
+      }
+    } catch {
+      const nomes = caminho.slice(0, i + 1).map(t => (typeof t === "string" ? t : t.source));
+      throw new ErroGeap(passo, `Não achei o menu "${nomes.join(" > ")}".`);
+    }
+  }
+  await esperarPostback(page, config);
+  if (config.dumpTelasDir) {
+    const ultimo = caminho[caminho.length - 1];
+    await salvarDump(page, config.dumpTelasDir, `menu-${typeof ultimo === "string" ? ultimo : ultimo.source}`);
+  }
+}
+
+/** Espera um texto aparecer na página (mensagem do portal). Devolve o texto inteiro achado. */
+export async function esperarTexto(
+  page: Page,
+  padrao: RegExp,
+  timeoutMs: number
+): Promise<string | null> {
+  const limite = Date.now() + timeoutMs;
+  while (Date.now() < limite) {
+    const corpo = await page.locator("body").innerText({ timeout: 5000 }).catch(() => "");
+    const m = corpo.match(padrao);
+    if (m) return m[0];
+    await page.waitForTimeout(500);
+  }
+  return null;
+}
+
+/**
+ * Alertas do navegador. O portal usa `alert()` para o protocolo do envio do
+ * lote. Alertas são aceitos e guardados; confirmações (`confirm()`) são
+ * RECUSADAS, a não ser que o passo diga que espera uma — aceitar uma pergunta
+ * desconhecida poderia excluir ou reenviar algo.
+ */
+export class Dialogos {
+  ultimos: string[] = [];
+  private aceitarConfirmacao = false;
+  constructor(page: Page) {
+    page.on("dialog", (d: Dialog) => this.tratar(d));
+  }
+  esperarConfirmacao(sim: boolean) {
+    this.aceitarConfirmacao = sim;
+  }
+  limpar() {
+    this.ultimos = [];
+  }
+  private async tratar(d: Dialog) {
+    this.ultimos.push(d.message());
+    try {
+      if (d.type() === "confirm" && !this.aceitarConfirmacao) await d.dismiss();
+      else await d.accept();
+    } catch {
+      // diálogo já fechado
+    }
+  }
+}
+
+/** Print + HTML da tela, para diagnóstico. Nunca levanta erro. */
+export async function salvarDump(
+  page: Page | null,
+  pasta: string,
+  nome: string
+): Promise<{ screenshot_path: string | null; html_path: string | null }> {
+  if (!page) return { screenshot_path: null, html_path: null };
+  try {
+    fs.mkdirSync(pasta, { recursive: true });
+    const base = path.resolve(pasta, nome.replace(/[^a-zA-Z0-9_-]/g, "_"));
+    let screenshot_path: string | null = `${base}.png`;
+    let html_path: string | null = `${base}.html`;
+    await page.screenshot({ path: screenshot_path, fullPage: true }).catch(() => {
+      screenshot_path = null;
+    });
+    try {
+      fs.writeFileSync(html_path, await page.content(), "utf-8");
+    } catch {
+      html_path = null;
+    }
+    return { screenshot_path, html_path };
+  } catch {
+    return { screenshot_path: null, html_path: null };
+  }
+}
+
+/** Roda um passo com tempo máximo; estourou = ErroGeap com mensagem clara. */
+export async function comTempoMaximo<T>(passo: PassoGeap, ms: number, fn: () => Promise<T>): Promise<T> {
+  let timer: NodeJS.Timeout | undefined;
+  const estouro = new Promise<never>((_, rej) => {
+    timer = setTimeout(
+      () => rej(new ErroGeap(passo, `O passo "${passo}" passou de ${Math.round(ms / 1000)} segundos sem terminar.`)),
+      ms
+    );
+  });
+  try {
+    return await Promise.race([fn(), estouro]);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
+/**
+ * Clica num ícone da barra (disquete, lápis, engrenagem) pelo title/alt e,
+ * se não houver, pelo nome da imagem. Devolve false se não achou.
+ */
+export async function clicarIcone(page: Page, padrao: RegExp, config: ConfigGeap): Promise<boolean> {
+  const marcou = await page
+    .evaluate(
+      ({ source, flags }) => {
+        const rx = new RegExp(source, flags);
+        document.querySelectorAll('[data-robo-alvo="icone"]').forEach(e => e.removeAttribute("data-robo-alvo"));
+        const visivel = (e: Element) => {
+          const r = (e as HTMLElement).getBoundingClientRect();
+          return r.width > 0 && r.height > 0;
+        };
+        const candidatos = Array.from(document.querySelectorAll("img, input[type=image], a, button, span, i")).filter(visivel);
+        const porTitulo = candidatos.find(e => rx.test(`${e.getAttribute("title") || ""} ${e.getAttribute("alt") || ""}`));
+        const porImagem = candidatos.find(e => rx.test(e.getAttribute("src") || ""));
+        const el = porTitulo ?? porImagem;
+        if (!el) return false;
+        el.setAttribute("data-robo-alvo", "icone");
+        return true;
+      },
+      { source: padrao.source, flags: padrao.flags }
+    )
+    .catch(() => false);
+  if (!marcou) return false;
+  await page.locator('[data-robo-alvo="icone"]').first().click({ timeout: config.acaoTimeoutMs });
+  return true;
+}
+
+/** Sobe a página até o topo (a barra azul fica lá). */
+export async function irAoTopo(page: Page): Promise<void> {
+  await page.evaluate(() => window.scrollTo(0, 0)).catch(() => {});
+}
