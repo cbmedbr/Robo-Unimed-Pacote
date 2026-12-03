@@ -89,9 +89,9 @@ export const EXECUCAO = {
  * Finalizar (finalizar.gif) na guia; Executar (engrenagem) no lote.
  */
 export const BARRA = {
-  salvar: /Salvar/i,
-  finalizar: /Finalizar/i,
-  executar: /Executar/i,
+  salvar: /\bSalvar\b/i,
+  finalizar: /\bFinalizar\b/i,
+  executar: /\bExecutar\b/i,
 };
 
 export const LOTE = {

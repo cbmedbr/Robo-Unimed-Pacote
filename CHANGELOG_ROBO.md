@@ -6,6 +6,21 @@
 
 ## 03/12/2026
 
+### GEAP: segundo teste real parou em salvar_guia — padrões da barra estavam quebrados
+**Arquivos:** `unimed-mvp-final/src/geap/{seletores,portal,guia,executar}.ts`, `unimed-mvp-final/src/geap/regras.test.ts`, `DOCUMENTACAO_ROBO.md`
+
+O segundo job real preencheu e conferiu a guia e parou em `salvar_guia` com "Não achei o ícone de salvar": **a guia
+NÃO foi salva** (o robô para antes de clicar quando não acha o ícone; o "Nº Guia no Prestador" estava vazio no
+HTML do erro). Causa: os padrões `BARRA.salvar/finalizar/executar` em `seletores.ts` tinham o caractere de controle
+backspace (^H) no lugar de `\b` (escape errado num script, commit 5a089dc) e nunca casavam — o Finalizar e o
+Executar do lote parariam igual. Corrigido, com teste que confere os títulos reais e que não há caractere de
+controle. Também: a barra é procurada de novo pelo nome do iframe (e nos outros iframes) se o portal a trocar;
+sem a mensagem de sucesso no salvar/finalizar, o texto do painel de inconsistências e o último aviso do portal
+entram no erro; o ensaio diz se acharia Salvar e Finalizar (sem clicar) e, com `GEAP_DEBUG_ICONES=true`, lista
+os ícones de cada iframe. Confirmado no ensaio: Salvar e Finalizar achados, nada clicado.
+
+---
+
 ### GEAP: primeiro teste real parou no campo 4 — data no futuro barrada antes do portal
 **Arquivos:** `unimed-mvp-final/src/geap/{regras,portal,executar}.ts`, `unimed-mvp-final/src/geap/regras.test.ts`, `DOCUMENTACAO_ROBO.md`
 

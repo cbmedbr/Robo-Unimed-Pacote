@@ -877,6 +877,10 @@ mensagem em português simples, números parciais preservados.
 - **Senha (5):** o portal recusa senha cancelada com o aviso "Senha cancelada." — não há o que o robô faça; a guia
   precisa ser conferida no portal/CRM.
 - **Avisos do portal:** campo recusado com `alert()` sai na mensagem de erro como `O portal avisou: "..."`.
+- **Barra (segundo teste real):** ícones achados pelo `title` (`\bSalvar\b`, `\bFinalizar\b`, `\bExecutar\b`) no
+  iframe `toolbarMvcToAsp`, procurado de novo pelo nome se o portal o trocar (`procurarIcone`); o ensaio confere
+  que Salvar e Finalizar seriam achados, sem clicar. Sem "gerada/finalizada com sucesso", o texto do painel de
+  inconsistências (`#MensagemUC1_pnlMsgs`, `lerInconsistencias`) e o último aviso do portal vão na mensagem.
 - **Ainda não visto no portal:** as telas dos passos 3 a 8 (salvar, finalizar, lote, envio, recibo, anexo). Os
   seletores delas seguem pelo rótulo/título da coluna e serão confirmados no primeiro teste real.
 

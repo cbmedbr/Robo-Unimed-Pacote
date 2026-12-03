@@ -7,7 +7,7 @@ import {
 } from "./regras";
 import { Alvo, BARRA, EXECUCAO, GUIA, TELA } from "./seletores";
 import {
-  Dialogos, Tela, TelaAberta, abrirTela, campoPorRotulo, clicarIcone, esperarPostback, esperarTexto, irAoTopo,
+  Dialogos, Tela, TelaAberta, abrirTela, campoPorRotulo, lerInconsistencias, clicarIcone, esperarPostback, esperarTexto, irAoTopo,
   opcaoQueComeca, preencherCampo, salvarDump, selecionarPorTexto,
 } from "./portal";
 
@@ -182,7 +182,7 @@ export async function salvarGuia(
     const msg = await esperarTexto(page, /Guia\s*(?:n\s*[º°o.]*\s*)?\d+\s*gerada\s+com\s+sucesso/i, config.navegacaoTimeoutMs);
     const numero = msg ? extrairNumeroGuiaGerada(msg) : null;
     if (!numero) {
-      throw new ErroGeap("salvar_guia", 'Cliquei em salvar e não apareceu "Guia N gerada com sucesso."');
+      throw new ErroGeap("salvar_guia", 'Cliquei em salvar e não apareceu "Guia N gerada com sucesso."' + await motivoDoPortal(tela, dialogos));
     }
     // Grava o número ANTES de qualquer outra conferência: a guia já existe no portal.
     await onNumero(numero);
@@ -207,7 +207,7 @@ export async function finalizarGuia(tela: TelaAberta, numero: string, config: Co
     const msg = await esperarTexto(page, /Guia\s*(?:n\s*[º°o.]*\s*)?\d+\s*finalizada\s+com\s+sucesso/i, config.navegacaoTimeoutMs);
     const finalizada = msg ? extrairNumeroGuiaFinalizada(msg) : null;
     if (finalizada !== numero) {
-      throw new ErroGeap("finalizar_guia", `A guia ${numero} não apareceu como finalizada.`);
+      throw new ErroGeap("finalizar_guia", `A guia ${numero} não apareceu como finalizada.` + await motivoDoPortal(tela, dialogos));
     }
     if (!(await esperarTexto(page, /\(\s*Digita[cç][aã]o\s+Conclu[ií]da\s*\)/i, 15000))) {
       throw new ErroGeap("finalizar_guia", `A guia ${numero} não ficou com o status "(Digitação Concluída)".`);
@@ -215,4 +215,14 @@ export async function finalizarGuia(tela: TelaAberta, numero: string, config: Co
   } finally {
     dialogos.esperarConfirmacao(false);
   }
+}
+
+/** O que o portal disse quando não veio a mensagem de sucesso (inconsistências e aviso). */
+async function motivoDoPortal(tela: TelaAberta, dialogos: Dialogos): Promise<string> {
+  const partes: string[] = [];
+  const inc = await lerInconsistencias(tela.form);
+  if (inc) partes.push(`Inconsistências do portal: "${inc}".`);
+  const aviso = dialogos.ultimos[dialogos.ultimos.length - 1];
+  if (aviso) partes.push(`Último aviso do portal: "${aviso.replace(/\s+/g, " ").trim().slice(0, 300)}".`);
+  return partes.length ? " " + partes.join(" ") : "";
 }

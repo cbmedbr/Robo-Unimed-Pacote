@@ -4,11 +4,11 @@ import { Browser, chromium, Page } from "playwright";
 import { ConfigGeap, carregarConfigGeap } from "./config";
 import { ErroGeap, InputGeap, NumerosGeap, PassoGeap, ResultadoGeap } from "./tipos";
 import { agoraIsoBrasilia, mensagemRetomada, problemasDoPayload } from "./regras";
-import { Dialogos, comTempoMaximo, salvarDump } from "./portal";
+import { Dialogos, comTempoMaximo, procurarIcone, salvarDump } from "./portal";
 import { fazerLoginGeap } from "./login";
 import { finalizarGuia, preencherGuia, salvarGuia } from "./guia";
 import { conferirRecibo, enviarAnexo, enviarLote, gerarLote } from "./faturamento";
-import { GUIA } from "./seletores";
+import { BARRA, GUIA } from "./seletores";
 
 /** Marcador que o servidor lê no stdout para gravar cada número NA HORA. */
 export const MARCADOR_NUMEROS = "@@GEAP_NUMEROS";
@@ -114,6 +114,26 @@ export async function executarGeap(input: InputGeap, opcoes: OpcoesExecucaoGeap 
       await tiss.waitForTimeout(400);
       await tiss.screenshot({ path: destino, fullPage: true }).catch(() => {});
       if (cfg.dumpTelasDir) await salvarDump(tiss, cfg.dumpTelasDir, "formulario-guia-preenchido");
+      // Sem clicar: o ícone de Salvar e o de Finalizar seriam achados?
+      if (process.env.GEAP_DEBUG_ICONES === "true") {
+        for (const f of tiss.frames()) {
+          const info = await f
+            .evaluate(() =>
+              Array.from(document.querySelectorAll("[title]"))
+                .map((e) => {
+                  const r = (e as HTMLElement).getBoundingClientRect();
+                  return `${e.tagName}:${e.getAttribute("title")}:${Math.round(r.width)}x${Math.round(r.height)}`;
+                })
+                .slice(0, 12)
+                .join(" | ")
+            )
+            .catch((err: Error) => `ERRO ${err.message.split("\n")[0]}`);
+          console.log(`[geap ${jobId}] DEBUG frame "${f.name()}" ${f.isDetached() ? "(solto)" : ""}: ${info}`);
+        }
+      }
+      const temSalvar = !!(await procurarIcone(telaGuia.barra, BARRA.salvar));
+      const temFinalizar = !!(await procurarIcone(telaGuia.barra, BARRA.finalizar));
+      console.log(`[geap ${jobId}] ENSAIO: ícone Salvar ${temSalvar ? "achado" : "NÃO achado"}; Finalizar ${temFinalizar ? "achado" : "NÃO achado"} (nada clicado)`);
       console.log(`[geap ${jobId}] ENSAIO: parei antes do disquete. Nada foi salvo no portal.`);
       if (opcoes.esperaAntesDeFecharMs) await tiss.waitForTimeout(opcoes.esperaAntesDeFecharMs);
       return { status: "ensaio_ok", screenshot_path: fs.existsSync(destino) ? destino : null, html_dir: cfg.dumpTelasDir };

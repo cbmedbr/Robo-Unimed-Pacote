@@ -299,8 +299,21 @@ export async function comTempoMaximo<T>(passo: PassoGeap, ms: number, fn: () => 
  * Clica num ícone da barra (disquete, lápis, engrenagem) pelo title/alt e,
  * se não houver, pelo nome da imagem. Devolve false se não achou.
  */
-export async function clicarIcone(page: Tela, padrao: RegExp, config: ConfigGeap): Promise<boolean> {
-  const marcou = await page
+/**
+ * O iframe pode ter sido trocado pelo portal (o da barra é recarregado depois
+ * do "Criar Guia", quando aparecem Salvar e Finalizar): pega o atual pelo nome.
+ */
+export function telaViva(t: Tela): Tela {
+  if (ehFrame(t) && t.isDetached()) {
+    const nova = t.page().frame({ name: t.name() });
+    if (nova) return nova;
+  }
+  return t;
+}
+
+/** Marca o ícone (title/alt; senão nome da imagem) nesta tela. */
+async function marcarIcone(t: Tela, padrao: RegExp): Promise<boolean> {
+  return t
     .evaluate(
       ({ source, flags }) => {
         const rx = new RegExp(source, flags);
@@ -319,10 +332,51 @@ export async function clicarIcone(page: Tela, padrao: RegExp, config: ConfigGeap
       },
       { source: padrao.source, flags: padrao.flags }
     )
-    .catch(() => false);
-  if (!marcou) return false;
-  await page.locator('[data-robo-alvo="icone"]').first().click({ timeout: config.acaoTimeoutMs });
+    .catch((e: Error) => {
+      if (process.env.GEAP_DEBUG_ICONES === "true") console.log(`[geap] DEBUG marcarIcone falhou: ${String(e?.message ?? e).split("\n")[0]}`);
+      return false;
+    });
+}
+
+/**
+ * Acha o ícone da barra SEM clicar. Procura na barra informada (pega a atual,
+ * se o portal trocou o iframe) e, se não achar, nos outros iframes da página.
+ * Devolve a tela onde ele está marcado, ou null.
+ */
+export async function procurarIcone(barra: Tela, padrao: RegExp): Promise<Tela | null> {
+  const viva = telaViva(barra);
+  if (await marcarIcone(viva, padrao)) return viva;
+  const pagina = paginaDe(viva);
+  const nomes = ["toolbarMvcToAsp", "toolbar"];
+  const frames = [
+    ...nomes.map(n => pagina.frame({ name: n })).filter((f): f is Frame => !!f),
+    ...pagina.frames(),
+  ];
+  for (const f of frames) {
+    if (f === viva || f.isDetached()) continue;
+    if (await marcarIcone(f, padrao)) return f;
+  }
+  return null;
+}
+
+/** Clica no ícone da barra (disquete, lápis, engrenagem). Devolve false se não achou. */
+export async function clicarIcone(page: Tela, padrao: RegExp, config: ConfigGeap): Promise<boolean> {
+  const onde = await procurarIcone(page, padrao);
+  if (!onde) return false;
+  await onde.locator('[data-robo-alvo="icone"]').first().click({ timeout: config.acaoTimeoutMs });
   return true;
+}
+
+/**
+ * Texto do painel "Inconsistências na validação dos dados digitados" do portal,
+ * se estiver aberto (senão ""). Vai para a mensagem de erro do salvar/finalizar.
+ */
+export async function lerInconsistencias(form: Tela): Promise<string> {
+  const t = telaViva(form);
+  const painel = t.locator("#MensagemUC1_pnlMsgs");
+  if (!(await painel.isVisible().catch(() => false))) return "";
+  const texto = await t.locator("#MensagemUC1_pnlResultado").innerText({ timeout: 3000 }).catch(() => "");
+  return texto.replace(/\s+/g, " ").trim().slice(0, 400);
 }
 
 /** Sobe a página até o topo (a barra azul fica lá). */

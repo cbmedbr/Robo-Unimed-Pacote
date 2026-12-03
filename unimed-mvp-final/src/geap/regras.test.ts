@@ -142,3 +142,13 @@ test("data no futuro é barrada antes do portal (o portal recusa e apaga o campo
   hoje.guia.data_autorizacao = "03/12/2026";
   assert.deepEqual(problemasDoPayload(hoje, agora), []);
 });
+
+test("ícones da barra acham os títulos reais do portal (Salvar, Finalizar, Executar)", async () => {
+  const { BARRA } = await import("./seletores");
+  assert.ok(BARRA.salvar.test("Salvar Salvar"));
+  assert.ok(BARRA.finalizar.test("Finalizar Finalizar"));
+  assert.ok(BARRA.executar.test("Executar Executar"));
+  assert.ok(!BARRA.salvar.test("Limpar Limpar"));
+  // Nenhum caractere de controle escondido nos padrões (já aconteceu: ^H no lugar de \b).
+  for (const r of Object.values(BARRA)) assert.ok(!/[\x00-\x08]/.test(r.source), r.source);
+});
