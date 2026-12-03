@@ -883,6 +883,11 @@ na linha, e o servidor avisa ao subir. Vazia: o servidor sobe e os outros robôs
 aviso. Opcionais: `GEAP_URL`, `GEAP_PASSO_TIMEOUT_MS`, `GEAP_ACAO_TIMEOUT_MS`, `GEAP_NAVEGACAO_TIMEOUT_MS`,
 `GEAP_POSTBACK_TIMEOUT_MS`, `GEAP_TIMEOUT_MS`.
 
+**PC de teste (só GEAP):** `VERIFICACAO_AUTOMATICA=false` (o cron de 4h das guias em análise não inicia; ele entra
+no portal da Unimed e, sem a senha real, poderia bloquear a conta) e `SOMENTE_GEAP=true` (pula a checagem da
+versão da senha da Unimed e recusa com 403 `/executar`, `/executar-sessao`, `/verificar-em-analise` e
+`/verificar/:id`). Padrões `true`/`false` = recepção sem mudança. `/health` mostra os dois.
+
 ### 11.5 Modo ensaio
 
 `cd unimed-mvp-final && npm run geap:ensaio` lê `ensaio/payload.json` (fora do git; copie o exemplo), abre o

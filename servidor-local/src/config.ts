@@ -68,6 +68,16 @@ export const config = {
   // Execução GEAP faz 8 passos no portal (guia, lote, envio, recibo, anexo),
   // cada um com tempo máximo próprio no robô. 30 min cobre o caminho inteiro.
   geapTimeoutMs: parseInt(opcional("GEAP_TIMEOUT_MS", "1800000"), 10),
+  // Checagem automática das guias em análise (cron de 4h, entra no portal da
+  // Unimed). Padrão ligado: os PCs da recepção não mudam nada. Com "false" o
+  // cron não inicia — PC de teste sem senha real da Unimed não pode tentar
+  // entrar no portal (bloquearia a conta).
+  verificacaoAutomatica: opcional("VERIFICACAO_AUTOMATICA", "true") !== "false",
+  // PC que só roda o robô GEAP (ex.: o de teste). Padrão desligado: a recepção
+  // não muda nada. Com "true": pula a checagem da versão da senha da Unimed e
+  // recusa as rotas dos robôs Unimed, SC Saúde e Casacaresc, para nenhum clique
+  // no CRM tentar entrar num portal com senha falsa.
+  somenteGeap: opcional("SOMENTE_GEAP", "false") === "true",
   roboHeadless: opcional("ROBO_HEADLESS", "false") === "true",
   port: parseInt(opcional("PORT", "9876"), 10),
   corsOrigins: opcional("CORS_ORIGINS", "*").split(",").map((s) => s.trim()),

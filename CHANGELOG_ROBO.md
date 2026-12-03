@@ -6,6 +6,18 @@
 
 ## 03/12/2026
 
+### Servidor: chaves para PC de teste (VERIFICACAO_AUTOMATICA e SOMENTE_GEAP)
+**Arquivos:** `servidor-local/src/{config,index,senha-versao}.ts`, `servidor-local/.env.example`, `DOCUMENTACAO_ROBO.md`
+
+Para o primeiro teste real da GEAP num PC sem a senha real da Unimed. `VERIFICACAO_AUTOMATICA=false` não
+inicia o cron de 4h (que entra no portal da Unimed) e o log avisa na subida. `SOMENTE_GEAP=true` pula a
+checagem da versão da senha da Unimed (que fechava o servidor por falta do `.senha-versao` neste PC) e
+recusa com 403 as rotas dos robôs Unimed, SC Saúde e Casacaresc. Padrões (`true` e `false`) deixam os PCs
+da recepção exatamente como estavam. O auto-reset de jobs travados continua (só mexe no banco). `/health`
+mostra `verificacao_automatica` e `somente_geap`.
+
+---
+
 ### GEAP: colunas do erro com os nomes do banco (erro_passo, erro_mensagem)
 **Arquivos:** `servidor-local/src/geap-executor.ts`, `DOCUMENTACAO_ROBO.md`
 
