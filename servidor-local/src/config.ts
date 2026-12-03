@@ -48,6 +48,13 @@ export const config = {
   // Casacaresc: mesmo motivo do SC Saúde, o robô espera a pessoa conferir
   // (15 min no robô) antes de autorizar. 25 min cobre a espera + preencher.
   casacarescTimeoutMs: parseInt(opcional("CASACARESC_TIMEOUT_MS", "1500000"), 10),
+  // GEAP (execução SP/SADT): a senha é opcional de propósito. Máquina sem ela
+  // sobe normal e os outros robôs seguem iguais; só o job GEAP recusa, com a
+  // mensagem no passo "login". O código de acesso (20055633) é fixo no robô.
+  geapSenha: (process.env.GEAP_SENHA ?? "").trim(),
+  // Execução GEAP faz 8 passos no portal (guia, lote, envio, recibo, anexo),
+  // cada um com tempo máximo próprio no robô. 30 min cobre o caminho inteiro.
+  geapTimeoutMs: parseInt(opcional("GEAP_TIMEOUT_MS", "1800000"), 10),
   roboHeadless: opcional("ROBO_HEADLESS", "false") === "true",
   port: parseInt(opcional("PORT", "9876"), 10),
   corsOrigins: opcional("CORS_ORIGINS", "*").split(",").map((s) => s.trim()),

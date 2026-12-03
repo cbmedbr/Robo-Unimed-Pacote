@@ -6,6 +6,7 @@
 //   GET  /jobs/:id/status              → consulta status de um job
 //   POST /verificar-em-analise         → verifica todas as guias em análise
 //   POST /verificar/:jobId             → verifica UMA guia (botão manual)
+//   POST /geap/executar                → execução de guias GEAP {jobIds} (um por vez)
 //
 // Execução é fire-and-forget: responde 202 imediatamente e processa em background.
 //
@@ -23,6 +24,7 @@ import { supabase } from "./supabase.js";
 import { executarJob } from "./executor.js";
 import { executarSessaoJob, type DadosExecucaoSessao } from "./executor-sessao.js";
 import { verificarJobsEmAnalise, verificarUmaGuia } from "./verificador.js";
+import { enfileirarGeap, geapOcupado } from "./geap-executor.js";
 
 const app = express();
 
@@ -97,6 +99,7 @@ app.get("/health", (_req, res) => {
     pid: process.pid,
     jobs_em_execucao: jobsEmExecucao.size,
     sessoes_em_execucao: sessoesEmExecucao.size,
+    geap: geapOcupado(),
     robos: ["autorizacao", "execucao"],
   });
 });
@@ -225,6 +228,30 @@ app.post("/executar-sessao", async (req, res) => {
   executarSessaoJob(job.id, dados)
     .catch((e) => console.error(`[exec-${job.id}] Erro fora do executor:`, e.message))
     .finally(() => sessoesEmExecucao.delete(job.id));
+});
+
+// ============================================================================
+// GEAP — execução de guias SP/SADT (tabela geap_execucao_jobs, criada pelo CRM)
+// ============================================================================
+
+app.post("/geap/executar", async (req, res) => {
+  const { jobIds } = req.body ?? {};
+  if (!Array.isArray(jobIds) || jobIds.length === 0 || !jobIds.every((x) => typeof x === "string")) {
+    return res.status(400).json({ erro: "jobIds deve ser array não-vazio de ids" });
+  }
+  const { data, error } = await supabase.from("geap_execucao_jobs").select("id, status").in("id", jobIds);
+  if (error) return res.status(500).json({ erro: `Erro Supabase: ${error.message}` });
+
+  const aceitos = (data ?? []).filter((j: any) => j.status === "pendente").map((j: any) => j.id as string);
+  const recusados = jobIds.filter((id: string) => !aceitos.includes(id));
+  res.status(202).json({
+    aceitos: aceitos.length,
+    recusados: recusados.length,
+    detalhes_recusados: recusados.length ? "Jobs que não existem ou não estão pendentes" : undefined,
+    fila: geapOcupado(),
+  });
+  // Um por vez, em fila própria (geap-executor.ts).
+  enfileirarGeap(aceitos);
 });
 
 // ============================================================================
