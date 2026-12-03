@@ -21,3 +21,8 @@ robo-casacaresc/perfil_navegador/
 robo-casacaresc/perfil_verificacao/
 __pycache__/
 robo-casacaresc/.python-path
+
+# Robo GEAP, modo ensaio: payload de guia real, HTML e prints do portal tem
+# dados de paciente. Repositorio PUBLICO. So o exemplo ficticio vai pro git.
+unimed-mvp-final/ensaio/*
+!unimed-mvp-final/ensaio/payload.exemplo.json

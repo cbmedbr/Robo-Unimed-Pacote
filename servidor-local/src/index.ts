@@ -6,6 +6,7 @@
 //   GET  /jobs/:id/status              → consulta status de um job
 //   POST /verificar-em-analise         → verifica todas as guias em análise
 //   POST /verificar/:jobId             → verifica UMA guia (botão manual)
+//   POST /geap/executar                → execução de guias GEAP {jobIds} (um por vez)
 //
 // Execução é fire-and-forget: responde 202 imediatamente e processa em background.
 //
@@ -23,6 +24,7 @@ import { supabase } from "./supabase.js";
 import { executarJob } from "./executor.js";
 import { executarSessaoJob, type DadosExecucaoSessao } from "./executor-sessao.js";
 import { verificarJobsEmAnalise, verificarUmaGuia } from "./verificador.js";
+import { enfileirarGeap, geapOcupado } from "./geap-executor.js";
 
 const app = express();
 
@@ -44,6 +46,18 @@ app.use(
 );
 
 app.use(express.json());
+
+// PC que só roda o robô GEAP (SOMENTE_GEAP=true): as rotas dos outros robôs
+// entrariam nos portais com a senha falsa deste PC. Recusa com aviso claro.
+const ROTAS_OUTROS_ROBOS = ["/executar", "/executar-sessao", "/verificar-em-analise", "/verificar"];
+app.use((req, res, next) => {
+  if (!config.somenteGeap || req.method !== "POST") return next();
+  if (!ROTAS_OUTROS_ROBOS.some((r) => req.path === r || req.path.startsWith(`${r}/`))) return next();
+  return res.status(403).json({
+    erro:
+      "Este computador só roda o robô GEAP (SOMENTE_GEAP=true). Use o computador da recepção para os robôs Unimed, SC Saúde e Casacaresc.",
+  });
+});
 
 // ============================================================================
 // Rate-limit simples + tracking de jobs em execução
@@ -97,6 +111,9 @@ app.get("/health", (_req, res) => {
     pid: process.pid,
     jobs_em_execucao: jobsEmExecucao.size,
     sessoes_em_execucao: sessoesEmExecucao.size,
+    geap: geapOcupado(),
+    verificacao_automatica: config.verificacaoAutomatica,
+    somente_geap: config.somenteGeap,
     robos: ["autorizacao", "execucao"],
   });
 });
@@ -228,6 +245,30 @@ app.post("/executar-sessao", async (req, res) => {
 });
 
 // ============================================================================
+// GEAP — execução de guias SP/SADT (tabela geap_execucao_jobs, criada pelo CRM)
+// ============================================================================
+
+app.post("/geap/executar", async (req, res) => {
+  const { jobIds } = req.body ?? {};
+  if (!Array.isArray(jobIds) || jobIds.length === 0 || !jobIds.every((x) => typeof x === "string")) {
+    return res.status(400).json({ erro: "jobIds deve ser array não-vazio de ids" });
+  }
+  const { data, error } = await supabase.from("geap_execucao_jobs").select("id, status").in("id", jobIds);
+  if (error) return res.status(500).json({ erro: `Erro Supabase: ${error.message}` });
+
+  const aceitos = (data ?? []).filter((j: any) => j.status === "pendente").map((j: any) => j.id as string);
+  const recusados = jobIds.filter((id: string) => !aceitos.includes(id));
+  res.status(202).json({
+    aceitos: aceitos.length,
+    recusados: recusados.length,
+    detalhes_recusados: recusados.length ? "Jobs que não existem ou não estão pendentes" : undefined,
+    fila: geapOcupado(),
+  });
+  // Um por vez, em fila própria (geap-executor.ts).
+  enfileirarGeap(aceitos);
+});
+
+// ============================================================================
 // Status (debug)
 // ============================================================================
 
@@ -352,12 +393,23 @@ const server = app.listen(config.port, () => {
   console.log(`  Headless: ${config.roboHeadless ? "SIM" : "NÃO (visível)"}`);
   console.log(`  Timeout por job: ${config.roboTimeoutMs / 1000}s`);
   console.log(`  Origens CORS: ${config.corsOrigins.join(", ")}`);
-  console.log(`  Cron de verificação: a cada 4h, guias até 15 dias`);
+  console.log(
+    config.verificacaoAutomatica
+      ? `  Cron de verificação: a cada 4h, guias até 15 dias`
+      : `  Verificação automática: DESLIGADA neste PC (VERIFICACAO_AUTOMATICA=false)`
+  );
+  if (config.somenteGeap) {
+    console.log(`  SOMENTE_GEAP: este PC só roda o robô GEAP (Unimed, SC Saúde e Casacaresc recusados)`);
+  }
   console.log("===========================================\n");
   console.log("Pode minimizar essa janela. Não feche.\n");
 
-  // Inicia cron de verificação automática
-  iniciarCron();
+  // Inicia cron de verificação automática (desligável por PC).
+  if (config.verificacaoAutomatica) {
+    iniciarCron();
+  } else {
+    console.log("[cron] Verificação automática desligada (VERIFICACAO_AUTOMATICA=false): o cron não vai rodar.");
+  }
 });
 
 // Cleanup quando recebe SIGTERM/SIGINT

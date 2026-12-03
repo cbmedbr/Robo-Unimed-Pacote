@@ -1,0 +1,20 @@
+{
+  "job_id": "00000000-0000-0000-0000-000000000000",
+  "operadora": "GEAP",
+  "tipo_robo": "execucao",
+  "guia": {
+    "data_autorizacao": "01/10/2026",
+    "senha": "00000000",
+    "numero_carteira": "0000000000000000",
+    "nome_beneficiario": "PACIENTE FICTICIO DE EXEMPLO",
+    "codigo_operadora": "20055633",
+    "profissional_solicitante": { "nome": "MEDICO FICTICIO", "conselho": "CRM", "numero_conselho": "00000", "uf": "SC" },
+    "data_solicitacao": "01/10/2026",
+    "codigo_procedimento": "50001183",
+    "qtde_solicitada": 4,
+    "qtde_autorizada": 4
+  },
+  "procedimento": { "tipo": "tipico", "codigo": "50001183", "descricao": null, "valor_unitario": 66.00 },
+  "datas_execucao": ["05/10/2026", "12/10/2026", "19/10/2026"],
+  "anexo_guia": { "storage_bucket": "documentos", "storage_path": "exemplo/guia.jpg", "nome_arquivo": "guia.jpg" }
+}

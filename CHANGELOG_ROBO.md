@@ -4,6 +4,109 @@
 
 ---
 
+## 03/12/2026
+
+### GEAP: quarto teste real — guia SALVA, Finalizar quebrou no servidor do portal
+**Arquivos:** `unimed-mvp-final/src/geap/{guia,regras,executar}.ts`, `unimed-mvp-final/src/geap/regras.test.ts`, `DOCUMENTACAO_ROBO.md`
+
+O robô clicou em Salvar (guia criada na GEAP, "Em Digitação"; número gravado no job na hora) e, no Finalizar, o
+portal respondeu "Server Error ... Input string was not in a correct format" em
+`ContratadoExecutanteUC.GetBind` (Convert.ToInt32). A barra envia o formulário inteiro (`AcaoToolBar(n)`: 3 Salvar,
+5 Executar, 7 Finalizar). Olhando a guia salva (só leitura, pela aba Pesquisa Guia), os campos do Executante estão
+cheios e numéricos (códigos ocultos e CNES) — o valor vazio é do estado que o servidor guarda entre envios; o
+campo 29 fica desligado (não é enviado). Sem testar Finalizar: o robô espera a página assentar e confere os campos
+numéricos do Executante antes de clicar (vazio = não clica, diz qual); grava print/HTML de depois de salvar
+(`geap-<job>-apos-salvar`); a página "Server Error" vira mensagem curta com o ponto que quebrou
+(`resumirErroServidor`, testada).
+
+---
+
+### GEAP: terceiro teste real — "__name is not defined" dentro do navegador (tsx)
+**Arquivos:** `unimed-mvp-final/src/geap/executar.ts`, `unimed-mvp-final/package.json`, `DOCUMENTACAO_ROBO.md`
+
+"Tentar de novo" parou de novo em `salvar_guia` sem clicar (**guia NÃO criada**, nº vazio). O ensaio achava o
+ícone porque rodava com ts-node; o servidor abre o robô com **tsx** (esbuild), que embrulha funções com nome em
+`__name(...)` — ajudante que não existe dentro do navegador. Toda função mandada por `evaluate()` com função
+interna nomeada quebrava ("ReferenceError: __name is not defined"; reproduzido com tsx). Corrigido com
+`context.addInitScript` que define um `__name` neutro em toda página e iframe. O `npm run geap:ensaio` passa a
+rodar com o tsx do servidor (igual ao job real). Confirmado: Salvar e Finalizar achados sob tsx, nada clicado.
+
+---
+
+### GEAP: segundo teste real parou em salvar_guia — padrões da barra estavam quebrados
+**Arquivos:** `unimed-mvp-final/src/geap/{seletores,portal,guia,executar}.ts`, `unimed-mvp-final/src/geap/regras.test.ts`, `DOCUMENTACAO_ROBO.md`
+
+O segundo job real preencheu e conferiu a guia e parou em `salvar_guia` com "Não achei o ícone de salvar": **a guia
+NÃO foi salva** (o robô para antes de clicar quando não acha o ícone; o "Nº Guia no Prestador" estava vazio no
+HTML do erro). Causa: os padrões `BARRA.salvar/finalizar/executar` em `seletores.ts` tinham o caractere de controle
+backspace (^H) no lugar de `\b` (escape errado num script, commit 5a089dc) e nunca casavam — o Finalizar e o
+Executar do lote parariam igual. Corrigido, com teste que confere os títulos reais e que não há caractere de
+controle. Também: a barra é procurada de novo pelo nome do iframe (e nos outros iframes) se o portal a trocar;
+sem a mensagem de sucesso no salvar/finalizar, o texto do painel de inconsistências e o último aviso do portal
+entram no erro; o ensaio diz se acharia Salvar e Finalizar (sem clicar) e, com `GEAP_DEBUG_ICONES=true`, lista
+os ícones de cada iframe. Confirmado no ensaio: Salvar e Finalizar achados, nada clicado.
+
+---
+
+### GEAP: primeiro teste real parou no campo 4 — data no futuro barrada antes do portal
+**Arquivos:** `unimed-mvp-final/src/geap/{regras,portal,executar}.ts`, `unimed-mvp-final/src/geap/regras.test.ts`, `DOCUMENTACAO_ROBO.md`
+
+Primeiro job real parou em `criar_guia`: "4 - Data da Autorização não ficou preenchido". Reproduzido no ensaio
+(nada salvo): o portal responde "Data inválida. A data não deve ser superior ao dia de hoje." e apaga o campo —
+a guia veio do CRM com data da autorização em 2027 (leitura errada da foto). Com a data trocada só no ensaio, o
+campo 5 foi recusado com "Senha cancelada." (senha da guia cancelada na GEAP ou lida errada). Mudanças: o robô
+barra antes de abrir o navegador data da autorização, da solicitação ou de sessão depois de hoje (Brasília), com
+mensagem do que conferir; quando o portal recusa um campo com aviso, o texto do aviso entra na mensagem de erro
+("O portal avisou: ..."); prefixo "Dados da guia com problema". Nada muda no servidor: o robô é aberto de novo a
+cada job, então o código novo vale no próximo job sem reiniciar.
+
+---
+
+### Servidor: chaves para PC de teste (VERIFICACAO_AUTOMATICA e SOMENTE_GEAP)
+**Arquivos:** `servidor-local/src/{config,index,senha-versao}.ts`, `servidor-local/.env.example`, `DOCUMENTACAO_ROBO.md`
+
+Para o primeiro teste real da GEAP num PC sem a senha real da Unimed. `VERIFICACAO_AUTOMATICA=false` não
+inicia o cron de 4h (que entra no portal da Unimed) e o log avisa na subida. `SOMENTE_GEAP=true` pula a
+checagem da versão da senha da Unimed (que fechava o servidor por falta do `.senha-versao` neste PC) e
+recusa com 403 as rotas dos robôs Unimed, SC Saúde e Casacaresc. Padrões (`true` e `false`) deixam os PCs
+da recepção exatamente como estavam. O auto-reset de jobs travados continua (só mexe no banco). `/health`
+mostra `verificacao_automatica` e `somente_geap`.
+
+---
+
+### GEAP: colunas do erro com os nomes do banco (erro_passo, erro_mensagem)
+**Arquivos:** `servidor-local/src/geap-executor.ts`, `DOCUMENTACAO_ROBO.md`
+
+O servidor gravava `passo_erro` e `mensagem_erro`, que não existem em `geap_execucao_jobs` (o CRM criou
+`erro_passo` e `erro_mensagem`): o UPDATE de "pegar o job" era recusado e o job nunca rodava. Trocado em todos
+os lugares. Conferido com a seção 5 do contrato do CRM: o servidor também deixou de gravar `tentativa` (o
+gatilho do CRM soma sozinho) e passou a gravar `pego_em`.
+
+### GEAP: ensaio no portal real preencheu a guia inteira (total 198,00)
+**Arquivos:** `unimed-mvp-final/src/geap/{portal,seletores,guia,faturamento,executar,login,config,tabelas}.ts`,
+`unimed-mvp-final/src/geap/regras.test.ts`, `servidor-local/src/config.ts`, `DOCUMENTACAO_ROBO.md`
+
+Ensaio com uma guia real (típica, 3 datas) parou antes do disquete com todos os campos certos e o 65 - Total
+Geral = 198,00. Ajustes que o portal pediu: telas de Digitação TISS em iframe (`principal2`) com a barra em
+outro iframe (`toolbarMvcToAsp`); abertura pelo link do menu (`data-href`); ids reais dos campos e das linhas
+de execução; CBO conferido pelo campo do nome; quantidade "1" que o portal formata como "1,00"; login que fica
+em "Entrando..."; senha com "#" precisa de aspas no .env (robô recusa e servidor avisa); Edge quando o Chromium
+do Playwright não está instalado; dump grava o HTML de cada iframe. Passos 3 a 8 ainda sem teste no portal.
+
+### GEAP: robô de execução de guias SP/SADT (em teste, branch feat/robo-geap-execucao)
+**Arquivos:** `unimed-mvp-final/src/geap/*` (novo), `unimed-mvp-final/src/index.ts` (comando `geap-executar`),
+`unimed-mvp-final/package.json` (`geap:ensaio`, `test:geap`), `unimed-mvp-final/ensaio/payload.exemplo.json`,
+`servidor-local/src/{geap-executor,geap-regras,geap-regras.test}.ts` (novos), `servidor-local/src/{index,config}.ts`,
+`servidor-local/package.json` (`test`), `.env.example` dos dois, `.gitignore`, `DOCUMENTACAO_ROBO.md`
+
+Novo `POST /geap/executar {jobIds}` para a tabela `geap_execucao_jobs` do CRM. O robô digita a guia com uma
+linha por sessão, salva, finaliza, gera e envia o lote, confere o recibo e anexa a foto da guia. Trava
+anti-duplicação (job com número de guia não roda), números gravados na hora, um job por vez. `GEAP_SENHA`
+opcional: só o robô GEAP exige. Modo ensaio para antes do disquete. Robôs Unimed, SC Saúde e Casacaresc sem
+mudança. Detalhes na seção 11 da documentação.
+
+---
+
 ## 19/11/2026
 
 ### Casacaresc: guia aprovada depois sai com os dados certos; PC sem senha nao trava a checagem
