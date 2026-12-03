@@ -14,6 +14,17 @@ O servidor gravava `passo_erro` e `mensagem_erro`, que não existem em `geap_exe
 os lugares. Conferido com a seção 5 do contrato do CRM: o servidor também deixou de gravar `tentativa` (o
 gatilho do CRM soma sozinho) e passou a gravar `pego_em`.
 
+### GEAP: ensaio no portal real preencheu a guia inteira (total 198,00)
+**Arquivos:** `unimed-mvp-final/src/geap/{portal,seletores,guia,faturamento,executar,login,config,tabelas}.ts`,
+`unimed-mvp-final/src/geap/regras.test.ts`, `servidor-local/src/config.ts`, `DOCUMENTACAO_ROBO.md`
+
+Ensaio com uma guia real (típica, 3 datas) parou antes do disquete com todos os campos certos e o 65 - Total
+Geral = 198,00. Ajustes que o portal pediu: telas de Digitação TISS em iframe (`principal2`) com a barra em
+outro iframe (`toolbarMvcToAsp`); abertura pelo link do menu (`data-href`); ids reais dos campos e das linhas
+de execução; CBO conferido pelo campo do nome; quantidade "1" que o portal formata como "1,00"; login que fica
+em "Entrando..."; senha com "#" precisa de aspas no .env (robô recusa e servidor avisa); Edge quando o Chromium
+do Playwright não está instalado; dump grava o HTML de cada iframe. Passos 3 a 8 ainda sem teste no portal.
+
 ### GEAP: robô de execução de guias SP/SADT (em teste, branch feat/robo-geap-execucao)
 **Arquivos:** `unimed-mvp-final/src/geap/*` (novo), `unimed-mvp-final/src/index.ts` (comando `geap-executar`),
 `unimed-mvp-final/package.json` (`geap:ensaio`, `test:geap`), `unimed-mvp-final/ensaio/payload.exemplo.json`,

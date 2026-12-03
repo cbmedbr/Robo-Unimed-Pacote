@@ -852,10 +852,34 @@ título da coluna (`tabelas.ts`), nunca pela posição na tela. Tempo máximo po
 **Erro:** print + HTML em `unimed-mvp-final/screenshots/geap-<job>-<passo>.{png,html}` (fora do git),
 mensagem em português simples, números parciais preservados.
 
+### 11.3.1 O que o ensaio de 03/12/2026 mostrou do portal
+
+- **Telas em iframe.** O menu do TISS abre cada tela pela função `abrirLink` do portal. Digitação TISS (Guia
+  SP/SADT, Lote de Faturamento) abre no iframe `principal2`, e a **barra azul** fica em OUTRO iframe,
+  `toolbarMvcToAsp`. 2ª via de recibo e Anexo Conta Médica são carregadas direto na página. O robô abre a tela
+  clicando no próprio link do menu pelo `data-href` (`TELA` em `seletores.ts`), sem passar o mouse no menu, e
+  preenche dentro do iframe (`abrirTela` em `portal.ts`).
+- **Ids reais da guia** (ASP.NET WebForms) em `GUIA` de `seletores.ts`. Linhas de execução pelo id com o
+  número da linha: `#ProcedimentosRealizadosUC1_dtlProcedimentoRealizado_txtDataExame_{i}_txtData_{i}`,
+  `..._ucProcedimento_{i}_ddlTabela_{i}`, `..._txtCodigoProcedimento_{i}`, `..._txtQtdeExame_{i}`,
+  `..._txtPercRA_{i}` (46 Fator), `..._txtValorUnitario_{i}`. Incluir linha:
+  `#ProcedimentosRealizadosUC1_lnkIncluirProcedimento` (o da Solicitação é `DadosSolicitacaoUC1_...`).
+  Total: `#TotalGuiaUC1_txtTotalGeral`. Criar Guia: `#TabContainerGuia_TPNovaGuia_NovaGuiaButton`.
+- **CBO:** o "Médico clínico" aparece no campo `..._BuscaCBOS1_txtCBOSNome`, não como texto solto.
+- **Formatação do portal:** quantidade "1" vira "1,00"; a conferência compara campo numérico pelo número.
+- **Barra (iframe `toolbarMvcToAsp`)** depois de Criar Guia: Voltar, Limpar, **Salvar** (`gravar.gif`),
+  Imprimir, **Finalizar** (`finalizar.gif`); antes, só Limpar e Executar. Clique pelo `title`.
+- **Login:** o botão fica em "Entrando..." alguns segundos; o robô espera o card "Portal TISS" ou o botão voltar
+  a "Entrar" (senha recusada).
+- **Ainda não visto no portal:** as telas dos passos 3 a 8 (salvar, finalizar, lote, envio, recibo, anexo). Os
+  seletores delas seguem pelo rótulo/título da coluna e serão confirmados no primeiro teste real.
+
 ### 11.4 Senha e configuração
 
 `GEAP_SENHA` no `.env` do `servidor-local` (o servidor repassa ao robô) e, para o ensaio, no `.env` do
-`unimed-mvp-final`. Vazia: o servidor sobe e os outros robôs seguem iguais; o job GEAP para em `login` com
+`unimed-mvp-final`. **A senha da GEAP termina em `#`: tem que ficar entre aspas** (`GEAP_SENHA="..."`), senão o
+dotenv corta no `#` e o portal só diz que não aceitou. O robô recusa com essa instrução quando acha `#` sem aspas
+na linha, e o servidor avisa ao subir. Vazia: o servidor sobe e os outros robôs seguem iguais; o job GEAP para em `login` com
 aviso. Opcionais: `GEAP_URL`, `GEAP_PASSO_TIMEOUT_MS`, `GEAP_ACAO_TIMEOUT_MS`, `GEAP_NAVEGACAO_TIMEOUT_MS`,
 `GEAP_POSTBACK_TIMEOUT_MS`, `GEAP_TIMEOUT_MS`.
 
@@ -864,7 +888,9 @@ aviso. Opcionais: `GEAP_URL`, `GEAP_PASSO_TIMEOUT_MS`, `GEAP_ACAO_TIMEOUT_MS`, `
 `cd unimed-mvp-final && npm run geap:ensaio` lê `ensaio/payload.json` (fora do git; copie o exemplo), abre o
 navegador visível, faz login e preenche a guia inteira (passos 1 e 2, com todas as linhas e a conferência do
 total), tira `ensaio/ensaio-final.png` e **para antes do disquete**: nada é salvo no portal e o Supabase não é
-tocado. O HTML de cada tela vai para `ensaio/dumps/` para mapear os seletores. `GEAP_ENSAIO_ESPERA_MS`
+tocado. O HTML de cada tela (e de cada iframe) vai para `ensaio/dumps/` para mapear os seletores. Prints:
+`ensaio/ensaio-final-1-topo.png` (topo da guia) e `ensaio/ensaio-final.png` (execução e 65 - Total Geral).
+Navegador: o Chromium do Playwright; se não estiver instalado no PC, o Microsoft Edge (como o robô Casacaresc). `GEAP_ENSAIO_ESPERA_MS`
 (15 s) deixa a janela aberta no fim.
 
 ### 11.6 Testes
