@@ -1,6 +1,19 @@
 // config.ts — carrega e valida variáveis de ambiente
 
 import "dotenv/config";
+import { readFileSync } from "node:fs";
+
+// A senha da GEAP tem "#". Sem aspas no .env o dotenv corta no "#" e o portal
+// recusa o login sem dizer por quê. Só avisa: os outros robôs não dependem dela.
+try {
+  const linha = readFileSync(".env", "utf-8").split(/\r?\n/).find((l) => /^\s*GEAP_SENHA\s*=/.test(l));
+  const valor = (linha ?? "").replace(/^\s*GEAP_SENHA\s*=\s*/, "");
+  if (valor && !/^["'`]/.test(valor) && valor.includes("#")) {
+    console.warn('\n⚠️  GEAP_SENHA no .env tem "#" e está sem aspas: coloque entre aspas, ex.: GEAP_SENHA="sua#senha"\n');
+  }
+} catch {
+  // sem .env legível: o resto da validação avisa
+}
 
 function obrigatorio(nome: string): string {
   const v = process.env[nome];

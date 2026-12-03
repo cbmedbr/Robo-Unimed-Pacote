@@ -8,6 +8,7 @@ import { Dialogos, comTempoMaximo, salvarDump } from "./portal";
 import { fazerLoginGeap } from "./login";
 import { finalizarGuia, preencherGuia, salvarGuia } from "./guia";
 import { conferirRecibo, enviarAnexo, enviarLote, gerarLote } from "./faturamento";
+import { GUIA } from "./seletores";
 
 /** Marcador que o servidor lê no stdout para gravar cada número NA HORA. */
 export const MARCADOR_NUMEROS = "@@GEAP_NUMEROS";
@@ -26,6 +27,21 @@ export interface OpcoesExecucaoGeap {
 }
 
 export type ResultadoEnsaioGeap = { status: "ensaio_ok"; screenshot_path: string | null; html_dir: string | null };
+
+/**
+ * Chromium do Playwright; se ele não estiver instalado neste PC (versão nova
+ * do Playwright sem `npx playwright install`), usa o Microsoft Edge do
+ * Windows, como o robô Casacaresc.
+ */
+async function abrirNavegador(headless: boolean): Promise<Browser> {
+  try {
+    return await chromium.launch({ headless });
+  } catch (e) {
+    if (!/Executable doesn't exist|playwright install/i.test((e as Error)?.message ?? "")) throw e;
+    console.log("[geap] Chromium do Playwright não instalado; usando o Microsoft Edge");
+    return chromium.launch({ headless, channel: "msedge" });
+  }
+}
 
 const imprimirNumeros = (n: Partial<NumerosGeap>) => {
   console.log(`${MARCADOR_NUMEROS} ${JSON.stringify(n)}`);
@@ -66,7 +82,7 @@ export async function executarGeap(input: InputGeap, opcoes: OpcoesExecucaoGeap 
     config = carregarConfigGeap({ ensaio: opcoes.ensaio, dumpTelasDir: opcoes.dumpTelasDir });
     const cfg = config;
     console.log(`[geap ${jobId}] abrindo o navegador${opcoes.ensaio ? " (ENSAIO: para antes de salvar)" : ""}`);
-    browser = await chromium.launch({ headless: cfg.headless });
+    browser = await abrirNavegador(cfg.headless);
     const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
     page = await context.newPage();
     page.setDefaultTimeout(cfg.acaoTimeoutMs);
@@ -82,12 +98,20 @@ export async function executarGeap(input: InputGeap, opcoes: OpcoesExecucaoGeap 
     console.log(`[geap ${jobId}] login ok`);
 
     passo = "criar_guia";
-    await comTempoMaximo(passo, cfg.passoTimeoutMs, () => preencherGuia(tiss!, p, cfg));
+    const telaGuia = await comTempoMaximo(passo, cfg.passoTimeoutMs, () => preencherGuia(tiss!, p, cfg));
     console.log(`[geap ${jobId}] guia preenchida e conferida`);
 
     if (opcoes.ensaio) {
       const destino = opcoes.screenshotEnsaio ?? path.resolve("ensaio", "ensaio-final.png");
       fs.mkdirSync(path.dirname(destino), { recursive: true });
+      // O iframe do formulário tem rolagem própria (800 px): dois prints,
+      // um com o topo da guia e outro rolado até o 65 - Total Geral.
+      const form = telaGuia.form;
+      await form.evaluate(() => window.scrollTo(0, 0)).catch(() => {});
+      await tiss.waitForTimeout(400);
+      await tiss.screenshot({ path: destino.replace(/\.png$/, "-1-topo.png"), fullPage: true }).catch(() => {});
+      await form.locator(GUIA.totalGeral.css!).first().scrollIntoViewIfNeeded().catch(() => {});
+      await tiss.waitForTimeout(400);
       await tiss.screenshot({ path: destino, fullPage: true }).catch(() => {});
       if (cfg.dumpTelasDir) await salvarDump(tiss, cfg.dumpTelasDir, "formulario-guia-preenchido");
       console.log(`[geap ${jobId}] ENSAIO: parei antes do disquete. Nada foi salvo no portal.`);
@@ -97,7 +121,7 @@ export async function executarGeap(input: InputGeap, opcoes: OpcoesExecucaoGeap 
 
     passo = "salvar_guia";
     await comTempoMaximo(passo, cfg.passoTimeoutMs, () =>
-      salvarGuia(tiss!, cfg, dialogos, async (n) => {
+      salvarGuia(telaGuia, cfg, dialogos, async (n) => {
         numeros.numero_guia_prestador = n;
         await onNumeros({ numero_guia_prestador: n });
       })
@@ -106,15 +130,15 @@ export async function executarGeap(input: InputGeap, opcoes: OpcoesExecucaoGeap 
     console.log(`[geap ${jobId}] guia salva no portal`);
 
     passo = "finalizar_guia";
-    await comTempoMaximo(passo, cfg.passoTimeoutMs, () => finalizarGuia(tiss!, guia, cfg, dialogos));
+    await comTempoMaximo(passo, cfg.passoTimeoutMs, () => finalizarGuia(telaGuia, guia, cfg, dialogos));
 
     passo = "gerar_lote";
-    const lote = await comTempoMaximo(passo, cfg.passoTimeoutMs, () => gerarLote(tiss!, guia, cfg, dialogos));
+    const { lote, tela: telaLote } = await comTempoMaximo(passo, cfg.passoTimeoutMs, () => gerarLote(tiss!, guia, cfg, dialogos));
     numeros.numero_lote = lote;
     await onNumeros({ numero_lote: lote });
 
     passo = "enviar_lote";
-    const protocolo = await comTempoMaximo(passo, cfg.passoTimeoutMs, () => enviarLote(tiss!, lote, cfg, dialogos));
+    const protocolo = await comTempoMaximo(passo, cfg.passoTimeoutMs, () => enviarLote(telaLote, lote, cfg, dialogos));
     numeros.numero_protocolo = protocolo;
     await onNumeros({ numero_protocolo: protocolo });
 

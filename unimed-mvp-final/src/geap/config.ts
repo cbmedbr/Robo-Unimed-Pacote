@@ -1,3 +1,5 @@
+import fs from "fs";
+import path from "path";
 import dotenv from "dotenv";
 import { ErroGeap } from "./tipos";
 
@@ -24,6 +26,12 @@ export interface ConfigGeap {
  * seguem funcionando e este recusa com mensagem legível no passo "login".
  */
 export function carregarConfigGeap(opcoes: { ensaio?: boolean; dumpTelasDir?: string } = {}): ConfigGeap {
+  if (senhaComCerquilhaSemAspas(path.resolve(".env"))) {
+    throw new ErroGeap(
+      "login",
+      'A GEAP_SENHA no .env tem "#" e está sem aspas: o robô lê só até antes do "#". Coloque a senha entre aspas, ex.: GEAP_SENHA="sua#senha".'
+    );
+  }
   const senha = (process.env.GEAP_SENHA ?? "").trim();
   if (!senha) {
     throw new ErroGeap(
@@ -43,4 +51,26 @@ export function carregarConfigGeap(opcoes: { ensaio?: boolean; dumpTelasDir?: st
     postbackTimeoutMs: parseInt(process.env.GEAP_POSTBACK_TIMEOUT_MS || "15000", 10),
     dumpTelasDir: opcoes.dumpTelasDir ?? null,
   };
+}
+
+/**
+ * O dotenv corta o valor sem aspas no "#" (comentário). A senha da GEAP tem
+ * "#": sem aspas o portal recebe a senha incompleta e só diz que não aceitou.
+ */
+export function senhaComCerquilhaSemAspas(arquivoEnv: string): boolean {
+  let texto = "";
+  try {
+    texto = fs.readFileSync(arquivoEnv, "utf-8");
+  } catch {
+    return false;
+  }
+  return linhaSenhaSemAspasComCerquilha(texto);
+}
+
+export function linhaSenhaSemAspasComCerquilha(textoEnv: string): boolean {
+  const linha = textoEnv.split(/\r?\n/).find(l => /^\s*GEAP_SENHA\s*=/.test(l));
+  if (!linha) return false;
+  const valor = linha.replace(/^\s*GEAP_SENHA\s*=\s*/, "");
+  if (/^["'`]/.test(valor)) return false;
+  return valor.includes("#");
 }

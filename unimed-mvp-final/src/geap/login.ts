@@ -23,26 +23,35 @@ export async function fazerLoginGeap(context: BrowserContext, page: Page, config
   }
   await page.getByRole("button", { name: LOGIN.botaoEntrar }).first().click({ timeout: config.acaoTimeoutMs })
     .catch(() => page.locator("input[type=submit], button[type=submit]").first().click({ timeout: config.acaoTimeoutMs }));
-  await page.waitForLoadState("networkidle", { timeout: config.navegacaoTimeoutMs }).catch(() => {});
-
-  // Senha errada costuma voltar para a mesma tela com o campo de senha.
-  const aindaNoLogin = await senha.first().isVisible().catch(() => false);
-  if (aindaNoLogin && /login/i.test(page.url())) {
-    const aviso = await page.locator("[class*=error], [class*=alert], [role=alert]").first().innerText({ timeout: 2000 }).catch(() => "");
-    throw new ErroGeap(
-      "login",
-      `O portal da GEAP não aceitou o login${aviso ? `: "${aviso.replace(/\s+/g, " ").trim()}"` : ""}. Confira a GEAP_SENHA no .env.`
-    );
-  }
-
-  // Até 2 avisos em modal: fecha no X se estiverem na frente.
-  await fecharAvisos(page);
-
+  // O botão fica em "Entrando..." alguns segundos. Espera o card "Portal TISS"
+  // (entrou) ou o botão voltar a "Entrar" ainda no login (recusou).
   const card = page.getByText(LOGIN.cardPortalTiss).locator("visible=true").first();
-  try {
-    await card.waitFor({ state: "visible", timeout: config.navegacaoTimeoutMs });
-  } catch {
-    throw new ErroGeap("login", 'Entrou no portal da GEAP mas não achou o card "Portal TISS".');
+  const limite = Date.now() + config.navegacaoTimeoutMs;
+  let entrou = false;
+  while (Date.now() < limite) {
+    await fecharAvisos(page);
+    if (await card.isVisible().catch(() => false)) {
+      entrou = true;
+      break;
+    }
+    const voltouEntrar = await page.getByRole("button", { name: LOGIN.botaoEntrar }).first().isEnabled({ timeout: 500 }).catch(() => false);
+    const aindaNoLogin = await senha.first().isVisible().catch(() => false);
+    if (voltouEntrar && aindaNoLogin && Date.now() > limite - config.navegacaoTimeoutMs + 8000) {
+      const aviso = await page
+        .locator("[class*=error], [class*=alert], [role=alert], [class*=invalid], [class*=toast]")
+        .locator("visible=true")
+        .first()
+        .innerText({ timeout: 1000 })
+        .catch(() => "");
+      throw new ErroGeap(
+        "login",
+        `O portal da GEAP não aceitou o login${aviso ? `: "${aviso.replace(/\s+/g, " ").trim()}"` : ""}. Confira a GEAP_SENHA no .env.`
+      );
+    }
+    await page.waitForTimeout(700);
+  }
+  if (!entrou) {
+    throw new ErroGeap("login", 'Entrei no portal da GEAP mas o card "Portal TISS" não apareceu.');
   }
   const [tiss] = await Promise.all([
     context.waitForEvent("page", { timeout: config.navegacaoTimeoutMs }),

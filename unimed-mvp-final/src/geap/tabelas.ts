@@ -1,4 +1,4 @@
-import { Page } from "playwright";
+import { Tela } from "./portal";
 
 /**
  * Tabelas do portal (linhas de execução, lote, remessas, recibo).
@@ -35,7 +35,7 @@ export interface BuscaNaTabela {
  * Marca o elemento achado com `data-robo-alvo=marca`. Devolve o texto da
  * célula (para "texto") ou "ok"; null se não achou.
  */
-export async function marcarNaTabela(page: Page, busca: BuscaNaTabela, marca: string): Promise<string | null> {
+export async function marcarNaTabela(page: Tela, busca: BuscaNaTabela, marca: string): Promise<string | null> {
   const arg = {
     exige: busca.exige.map(re),
     coluna: busca.coluna ? re(busca.coluna) : null,
@@ -134,7 +134,7 @@ export async function marcarNaTabela(page: Page, busca: BuscaNaTabela, marca: st
 }
 
 /** Quantas linhas com campo editável a tabela tem (0 se não achou). */
-export async function contarLinhasComCampo(page: Page, exige: RegExp[]): Promise<number> {
+export async function contarLinhasComCampo(page: Tela, exige: RegExp[]): Promise<number> {
   let n = 0;
   while (n < 200) {
     const achou = await marcarNaTabela(page, { exige, indiceComCampo: n, elemento: "texto", coluna: exige[0] }, "contagem");

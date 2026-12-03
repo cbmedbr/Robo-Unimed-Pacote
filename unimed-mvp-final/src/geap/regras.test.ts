@@ -6,6 +6,7 @@ import {
   opcaoUfPorSigla, totalEsperado, mensagemRetomada, problemasDoPayload, agoraIsoBrasilia,
 } from "./regras";
 import { PayloadGeap } from "./tipos";
+import { linhaSenhaSemAspasComCerquilha } from "./config";
 
 test("valor no formato do portal: vírgula, duas casas, sem milhar", () => {
   assert.equal(formatarValorBR(66), "66,00");
@@ -101,4 +102,23 @@ test("payload: válido passa; ABA sem descrição e datas demais não", () => {
 
 test("ISO com fuso -03:00", () => {
   assert.equal(agoraIsoBrasilia(new Date("2026-12-03T15:30:00Z")), "2026-12-03T12:30:00-03:00");
+});
+
+test("senha com # sem aspas no .env é avisada (o dotenv corta no #)", () => {
+  assert.equal(linhaSenhaSemAspasComCerquilha("X=1\nGEAP_SENHA=abc#\n"), true);
+  assert.equal(linhaSenhaSemAspasComCerquilha('GEAP_SENHA="abc#"'), false);
+  assert.equal(linhaSenhaSemAspasComCerquilha("GEAP_SENHA='abc#'"), false);
+  assert.equal(linhaSenhaSemAspasComCerquilha("GEAP_SENHA=abc"), false);
+  assert.equal(linhaSenhaSemAspasComCerquilha("GEAP_SENHA="), false);
+});
+
+test("valor do campo confere com o que o portal formatou", async () => {
+  const { valorConfere } = await import("./portal");
+  assert.equal(valorConfere("1,00", "1"), true);
+  assert.equal(valorConfere("66,00", "66,00"), true);
+  assert.equal(valorConfere("2,00", "1"), false);
+  assert.equal(valorConfere("11/11/2026", "11/11/2026"), true);
+  assert.equal(valorConfere("000011112222333", "000011112222333"), true);
+  assert.equal(valorConfere("000011112222334", "000011112222333"), false);
+  assert.equal(valorConfere("PACIENTE X", "paciente  x"), true);
 });

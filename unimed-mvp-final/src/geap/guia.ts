@@ -5,37 +5,28 @@ import {
   CBO_MEDICO, CNES_CLINICA, CODIGO_GEAP, extrairNumeroGuiaFinalizada, extrairNumeroGuiaGerada,
   formatarValorBR, lerValorBR, nomesConferem, opcaoUfPorSigla, precisaDigitarDescricao, totalEsperado,
 } from "./regras";
-import { Alvo, BARRA, EXECUCAO, GUIA, MENU_GUIA_SPSADT } from "./seletores";
+import { Alvo, BARRA, EXECUCAO, GUIA, TELA } from "./seletores";
 import {
-  Dialogos, abrirMenu, campoPorRotulo, clicarIcone, esperarPostback, esperarTexto, irAoTopo,
+  Dialogos, Tela, TelaAberta, abrirTela, campoPorRotulo, clicarIcone, esperarPostback, esperarTexto, irAoTopo,
   opcaoQueComeca, preencherCampo, salvarDump, selecionarPorTexto,
 } from "./portal";
-import { marcarNaTabela } from "./tabelas";
 
 const PASSO = "criar_guia" as const;
 
-function alvo(page: Page, a: Alvo, tipo: "input" | "select" | "textarea" = "input"): () => Locator {
+function alvo(page: Tela, a: Alvo, tipo: "input" | "select" | "textarea" = "input"): () => Locator {
   return () => (a.css ? page.locator(a.css) : campoPorRotulo(page, a.rotulo, tipo));
 }
 
-/** Campo de uma linha de "Dados da Execução" (marcado de novo a cada uso). */
-function celulaExecucao(page: Page, linha: number, coluna: RegExp): () => Promise<Locator> {
-  const marca = `exec-${linha}-${coluna.source.replace(/[^a-z]/gi, "")}`;
-  return async () => {
-    await marcarNaTabela(
-      page,
-      { exige: [EXECUCAO.colCodigo, EXECUCAO.colValor], coluna, indiceComCampo: linha, elemento: "input" },
-      marca
-    );
-    return page.locator(`[data-robo-alvo="${marca}"]`);
-  };
+/** Campo de uma linha de "Dados da Execução" pelo id da linha (localizado de novo a cada uso). */
+function celulaExecucao(page: Tela, seletor: string): () => Locator {
+  return () => page.locator(seletor);
 }
 
 /**
  * Passo "criar_guia": abre a SP/SADT nova e preenche TUDO, inclusive uma
  * linha de execução por data, e confere linhas e total. Não salva.
  */
-export async function preencherGuia(page: Page, p: PayloadGeap, config: ConfigGeap): Promise<void> {
+export async function preencherGuia(tiss: Page, p: PayloadGeap, config: ConfigGeap): Promise<TelaAberta> {
   const g = p.guia;
   const prof = g.profissional_solicitante;
   const proc = p.procedimento;
@@ -44,20 +35,22 @@ export async function preencherGuia(page: Page, p: PayloadGeap, config: ConfigGe
   const escolher = (rotulo: string, a: Alvo, fn: (o: string[]) => string | null) =>
     selecionarPorTexto(page, config, PASSO, rotulo, alvo(page, a, "select"), fn);
 
-  await abrirMenu(page, config, PASSO, MENU_GUIA_SPSADT);
-  await page.getByText(/Nova\s+Guia/i).locator("visible=true").first().click({ timeout: config.acaoTimeoutMs }).catch(() => {});
-  await esperarPostback(page, config);
-  const criar = page.getByText(/^\s*Criar\s+Guia\s*$/i).locator("visible=true").first();
+  const tela = await abrirTela(tiss, config, PASSO, TELA.guiaSpsadt);
+  const page = tela.form;
+  // Aba "Nova Guia" > "Criar Guia" (o botão só aparece com a aba aberta).
+  const criar = page.locator(GUIA.botaoCriarGuia).first();
+  if (!(await criar.isVisible().catch(() => false))) {
+    await page.getByText(/Nova\s+Guia/i).locator("visible=true").first().click({ timeout: config.acaoTimeoutMs }).catch(() => {});
+    await esperarPostback(page, config);
+  }
   try {
     await criar.click({ timeout: config.acaoTimeoutMs });
   } catch {
-    await page.getByRole("button", { name: /Criar\s+Guia/i }).first().click({ timeout: config.acaoTimeoutMs })
-      .catch(() => {
-        throw new ErroGeap(PASSO, 'Não achei o botão "Criar Guia".');
-      });
+    throw new ErroGeap(PASSO, 'Não achei o botão "Criar Guia".');
   }
   await esperarPostback(page, config);
-  if (config.dumpTelasDir) await salvarDump(page, config.dumpTelasDir, "formulario-guia-vazio");
+  // Grava a página inteira (o formulário e a barra ficam em iframes).
+  if (config.dumpTelasDir) await salvarDump(tiss, config.dumpTelasDir, "formulario-guia-vazio");
 
   // Cabeçalho
   await fill("4 - Data da Autorização", GUIA.dataAutorizacao, g.data_autorizacao);
@@ -80,8 +73,14 @@ export async function preencherGuia(page: Page, p: PayloadGeap, config: ConfigGe
   await fill("17 - Número no Conselho", GUIA.numeroConselho, prof.numero_conselho);
   await escolher("18 - UF", GUIA.uf, (ops) => opcaoUfPorSigla(ops, prof.uf));
   await fill("19 - Código CBO", GUIA.cbo, CBO_MEDICO);
-  if (!(await esperarTexto(page, /M[eé]dico\s+cl[ií]nico/i, 5000))) {
-    throw new ErroGeap(PASSO, `O CBO ${CBO_MEDICO} não mostrou "Médico clínico".`);
+  // O nome do CBO aparece num campo ao lado do código, não como texto solto.
+  let nomeCbo = "";
+  for (let t = 0; t < 10 && !/M[eé]dico\s+cl[ií]nico/i.test(nomeCbo); t++) {
+    nomeCbo = await alvo(page, GUIA.cboNome)().first().inputValue({ timeout: 2000 }).catch(() => "");
+    if (!/M[eé]dico\s+cl[ií]nico/i.test(nomeCbo)) await page.waitForTimeout(500);
+  }
+  if (!/M[eé]dico\s+cl[ií]nico/i.test(nomeCbo)) {
+    throw new ErroGeap(PASSO, `O CBO ${CBO_MEDICO} não mostrou "Médico clínico" (mostrou "${nomeCbo || "nada"}").`);
   }
 
   // Solicitação
@@ -109,28 +108,25 @@ export async function preencherGuia(page: Page, p: PayloadGeap, config: ConfigGe
   for (let i = 0; i < p.datas_execucao.length; i++) {
     if (i > 0) await incluirLinhaExecucao(page, config);
     const n = i + 1;
-    const cel = (col: RegExp) => celulaExecucao(page, i, col);
-    await preencherCampo(page, config, PASSO, `37 - Data (linha ${n})`, cel(EXECUCAO.colData), p.datas_execucao[i]);
-    await selecionarPorTexto(page, config, PASSO, `40 - Tabela (linha ${n})`, cel(EXECUCAO.colTabela), opcaoQueComeca("22 -"));
-    await preencherCampo(page, config, PASSO, `41 - Cód. Proc. (linha ${n})`, cel(EXECUCAO.colCodigo), proc.codigo);
+    const cel = (seletor: string) => celulaExecucao(page, seletor);
+    await preencherCampo(page, config, PASSO, `37 - Data (linha ${n})`, cel(EXECUCAO.data(i)), p.datas_execucao[i]);
+    await selecionarPorTexto(page, config, PASSO, `40 - Tabela (linha ${n})`, cel(EXECUCAO.tabela(i)), opcaoQueComeca("22 -"));
+    await preencherCampo(page, config, PASSO, `41 - Cód. Proc. (linha ${n})`, cel(EXECUCAO.codigo(i)), proc.codigo);
     if (precisaDigitarDescricao(proc.tipo)) {
-      await preencherCampo(page, config, PASSO, `42 - Descrição (linha ${n})`, cel(EXECUCAO.colDescricao), proc.descricao ?? "");
+      await preencherCampo(page, config, PASSO, `42 - Descrição (linha ${n})`, cel(EXECUCAO.descricao(i)), proc.descricao ?? "");
     }
-    await preencherCampo(page, config, PASSO, `43 - Qtde (linha ${n})`, cel(EXECUCAO.colQtde), "1");
-    await preencherCampo(page, config, PASSO, `46 - Fator Red/Acresc (linha ${n})`, cel(EXECUCAO.colFator), "1,00");
-    await preencherCampo(page, config, PASSO, `47 - Valor Unitário (linha ${n})`, cel(EXECUCAO.colValor), valor);
+    await preencherCampo(page, config, PASSO, `43 - Qtde (linha ${n})`, cel(EXECUCAO.qtde(i)), "1");
+    await preencherCampo(page, config, PASSO, `46 - Fator Red/Acresc (linha ${n})`, cel(EXECUCAO.fator(i)), "1,00");
+    await preencherCampo(page, config, PASSO, `47 - Valor Unitário (linha ${n})`, cel(EXECUCAO.valor(i)), valor);
   }
 
   await conferirAntesDeSalvar(page, p, config);
+  return tela;
 }
 
 /** O ".: Incluir Procedimento :." de DENTRO de "Dados da Execução" (há outro na Solicitação). */
-async function incluirLinhaExecucao(page: Page, config: ConfigGeap): Promise<void> {
-  const link = page
-    .locator(
-      `xpath=//*[contains(normalize-space(text()), '${EXECUCAO.secao}')]/following::*[self::a or self::span or self::input][contains(normalize-space(.), 'Incluir Procedimento') or contains(@value, 'Incluir Procedimento')][1]`
-    )
-    .first();
+async function incluirLinhaExecucao(page: Tela, config: ConfigGeap): Promise<void> {
+  const link = page.locator(EXECUCAO.incluirProcedimento).first();
   try {
     await link.click({ timeout: config.acaoTimeoutMs });
   } catch {
@@ -140,10 +136,10 @@ async function incluirLinhaExecucao(page: Page, config: ConfigGeap): Promise<voi
 }
 
 /** Linhas de execução = datas e 65 Total Geral = datas × valor. */
-async function conferirAntesDeSalvar(page: Page, p: PayloadGeap, config: ConfigGeap): Promise<void> {
+async function conferirAntesDeSalvar(page: Tela, p: PayloadGeap, config: ConfigGeap): Promise<void> {
   let preenchidas = 0;
   for (let i = 0; i < 200; i++) {
-    const loc = await celulaExecucao(page, i, EXECUCAO.colData)();
+    const loc = page.locator(EXECUCAO.data(i));
     if ((await loc.count()) === 0) break;
     const v = await loc.first().inputValue().catch(() => "");
     if (v.trim()) preenchidas++;
@@ -171,15 +167,16 @@ async function conferirAntesDeSalvar(page: Page, p: PayloadGeap, config: ConfigG
 
 /** Passo "salvar_guia": disquete → "Guia N gerada com sucesso." Devolve N. */
 export async function salvarGuia(
-  page: Page,
+  tela: TelaAberta,
   config: ConfigGeap,
   dialogos: Dialogos,
   onNumero: (numero: string) => Promise<void>
 ): Promise<string> {
-  await irAoTopo(page);
+  const page = [tela.form, tela.barra];
+  await irAoTopo(tela.form);
   dialogos.esperarConfirmacao(true);
   try {
-    if (!(await clicarIcone(page, BARRA.salvar, config))) {
+    if (!(await clicarIcone(tela.barra, BARRA.salvar, config))) {
       throw new ErroGeap("salvar_guia", "Não achei o ícone de salvar (disquete) na barra azul.");
     }
     const msg = await esperarTexto(page, /Guia\s*(?:n\s*[º°o.]*\s*)?\d+\s*gerada\s+com\s+sucesso/i, config.navegacaoTimeoutMs);
@@ -199,11 +196,12 @@ export async function salvarGuia(
 }
 
 /** Passo "finalizar_guia": lápis → "Guia N finalizada com sucesso." */
-export async function finalizarGuia(page: Page, numero: string, config: ConfigGeap, dialogos: Dialogos): Promise<void> {
-  await irAoTopo(page);
+export async function finalizarGuia(tela: TelaAberta, numero: string, config: ConfigGeap, dialogos: Dialogos): Promise<void> {
+  const page = [tela.form, tela.barra];
+  await irAoTopo(tela.form);
   dialogos.esperarConfirmacao(true);
   try {
-    if (!(await clicarIcone(page, BARRA.finalizar, config))) {
+    if (!(await clicarIcone(tela.barra, BARRA.finalizar, config))) {
       throw new ErroGeap("finalizar_guia", "Não achei o ícone de finalizar (lápis) na barra azul.");
     }
     const msg = await esperarTexto(page, /Guia\s*(?:n\s*[º°o.]*\s*)?\d+\s*finalizada\s+com\s+sucesso/i, config.navegacaoTimeoutMs);

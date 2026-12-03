@@ -22,56 +22,76 @@ export const LOGIN = {
   cardPortalTiss: /Portal\s+TISS/i,
 };
 
-export const MENU_GUIA_SPSADT = ["TISS", "Digitação TISS", "Guia de SP/SADT"];
-export const MENU_LOTE = ["TISS", "Digitação TISS", "Lote de Faturamento"];
-export const MENU_RECIBO = ["TISS", /2.?\s*via\s+recibo\s+entrega/i] as const;
-export const MENU_ANEXO = ["TISS", /Anexo\s+Conta\s+M[eé]dica/i] as const;
+/**
+ * Telas do TISS pelo `data-href` do item de menu (confirmado no HTML do
+ * portal em 03/12/2026). Digitação TISS abre em iframe; Contas Médicas não.
+ */
+export const TELA = {
+  guiaSpsadt: "DigitacaoTiss/GuiaSPSADT", // TISS > Digitação TISS > Guia de SP/SADT
+  lote: "DigitacaoTiss/LoteFaturamento", // TISS > Digitação TISS > Lote de Faturamento
+  recibo: "ContasMedicas/SegundaViaRecibo", // TISS > 2a via recibo entrega
+  anexo: "ContasMedicas/AnexoContaMedica", // TISS > Anexo Conta Medica
+};
 
-/** Campos da guia SP/SADT pelo número TISS. */
+/**
+ * Campos da guia SP/SADT pelo número TISS. Ids reais lidos do HTML do portal
+ * no ensaio de 03/12/2026 (iframe principal2, ASP.NET WebForms).
+ */
 export const GUIA = {
-  dataAutorizacao: { rotulo: "Data da Autoriza" } as Alvo, // 4
-  senha: { rotulo: "5 - Senha" } as Alvo, // 5
-  numeroCarteira: { rotulo: "mero da Carteira" } as Alvo, // 8
-  nomeBeneficiario: { rotulo: "10 - Nome" } as Alvo, // 10 (o portal preenche)
-  codigoOperadoraSolicitante: { rotulo: "13 - C" } as Alvo, // 13
-  nomeSolicitante: { rotulo: "Nome do Profissional Solicitante" } as Alvo, // 15
-  conselho: { rotulo: "Conselho Profissional" } as Alvo, // 16 (select)
-  numeroConselho: { rotulo: "mero no Conselho" } as Alvo, // 17
-  uf: { rotulo: "18 - UF" } as Alvo, // 18 (select)
-  cbo: { rotulo: "digo CBO" } as Alvo, // 19
-  carater: { rotulo: "Car" } as Alvo, // 21 (select) "Caráter do Atendimento"
-  dataSolicitacao: { rotulo: "Data da Solicita" } as Alvo, // 22
-  tabelaSolicitacao: { rotulo: "24 - Tabela" } as Alvo, // 24 (select)
-  codigoProcedimento: { rotulo: "25 - C" } as Alvo, // 25
-  descricao: { rotulo: "26 - Descri" } as Alvo, // 26
-  qtdeSolicitada: { rotulo: "Qtde Solic" } as Alvo, // 27
-  qtdeAutorizada: { rotulo: "Qtde Autoriz" } as Alvo, // 28
-  codigoOperadoraExecutante: { rotulo: "29 - C" } as Alvo, // 29
-  cnes: { rotulo: "CNES" } as Alvo, // 31
-  tipoAtendimento: { rotulo: "Tipo de Atendimento" } as Alvo, // 32 (select)
-  indicacaoAcidente: { rotulo: "Indica" } as Alvo, // 33 (select) "Indicação de Acidente"
-  regime: { rotulo: "Regime de atendimento" } as Alvo, // 91 (select)
-  totalGeral: { rotulo: "Total Geral" } as Alvo, // 65
+  dataAutorizacao: { rotulo: "4-Data da Autoriza", css: "#SPSADTCabecalhoGuiaUC_txtDataAutorizacao_txtData" } as Alvo,
+  senha: { rotulo: "5-Senha", css: "#SPSADTCabecalhoGuiaUC_txtSenha" } as Alvo,
+  numeroCarteira: { rotulo: "8-N", css: "#SPSADTBeneficiarioUC1_txtNumeroCarteira" } as Alvo,
+  nomeBeneficiario: { rotulo: "10-Nome", css: "#SPSADTBeneficiarioUC1_txtNomeBeneficiario" } as Alvo,
+  codigoOperadoraSolicitante: { rotulo: "13-C", css: "#SPSADTDadosSolicitanteUC_txtCodigoPrestadorNaOperadora" } as Alvo,
+  nomeSolicitante: { rotulo: "15-Nome", css: "#SPSADTDadosSolicitanteUC_txtNomeProfissionalSolicitante" } as Alvo,
+  conselho: { rotulo: "16-Conselho", css: "#SPSADTDadosSolicitanteUC_ddlConselhoProfissionalSolicitante" } as Alvo,
+  numeroConselho: { rotulo: "17-N", css: "#SPSADTDadosSolicitanteUC_txtNumeroConselhoProfissionalSolicitante" } as Alvo,
+  uf: { rotulo: "18-UF", css: "#SPSADTDadosSolicitanteUC_ddlUfProfissionalSolicitante" } as Alvo,
+  cbo: { rotulo: "19-C", css: "#SPSADTDadosSolicitanteUC_BuscaCBOS1_txtCBOSCodigo" } as Alvo,
+  /** Onde o portal mostra o nome do CBO ("Médico clínico") depois do código. */
+  cboNome: { rotulo: "19-C", css: "#SPSADTDadosSolicitanteUC_BuscaCBOS1_txtCBOSNome" } as Alvo,
+  carater: { rotulo: "21-Car", css: "#DadosSolicitacaoUC1_ddlCaraterAtendimento" } as Alvo,
+  dataSolicitacao: { rotulo: "22-Data", css: "#DadosSolicitacaoUC1_calDataSolicitacaoProc_txtData" } as Alvo,
+  tabelaSolicitacao: { rotulo: "24-Tabela", css: "#DadosSolicitacaoUC1_dtlExamesSolicitados_ucProcedimento_0_ddlTabela_0" } as Alvo,
+  codigoProcedimento: { rotulo: "25-C", css: "#DadosSolicitacaoUC1_dtlExamesSolicitados_ucProcedimento_0_txtCodigoProcedimento_0" } as Alvo,
+  descricao: { rotulo: "26-Descri", css: "#DadosSolicitacaoUC1_dtlExamesSolicitados_ucProcedimento_0_txtDescricaoProcedimento_0" } as Alvo,
+  qtdeSolicitada: { rotulo: "27-Qtde", css: "#DadosSolicitacaoUC1_dtlExamesSolicitados_txtQtdeSolicitacao_0" } as Alvo,
+  qtdeAutorizada: { rotulo: "28-Qtde", css: "#DadosSolicitacaoUC1_dtlExamesSolicitados_txtQtdeAutorizacao_0" } as Alvo,
+  codigoOperadoraExecutante: { rotulo: "29-C", css: "#ContratadoExecutanteUC1_txtCodigoPrestadorNaOperadora" } as Alvo,
+  cnes: { rotulo: "31-CNES", css: "#ContratadoExecutanteUC1_CNESUC_txtCNES" } as Alvo,
+  tipoAtendimento: { rotulo: "32-Tipo", css: "#DadosAtendimentoUC1_ddlTipoAtendimento" } as Alvo,
+  indicacaoAcidente: { rotulo: "33-Indica", css: "#DadosAtendimentoUC1_ddlIndicacaoAcidente" } as Alvo,
+  regime: { rotulo: "91-Regime", css: "#DadosAtendimentoUC1_ddlRegimeAtendimento" } as Alvo,
+  totalGeral: { rotulo: "65-Total Geral", css: "#TotalGuiaUC1_txtTotalGeral" } as Alvo,
+  botaoCriarGuia: "#TabContainerGuia_TPNovaGuia_NovaGuiaButton",
 };
 
-/** Títulos das colunas da tabela "Dados da Execução" (uma linha por data). */
+/**
+ * "Dados da Execução": uma linha por data. O portal numera os campos da linha
+ * i (0, 1, 2...) no próprio id, então cada campo é achado pelo id da linha.
+ */
+const LINHA = "#ProcedimentosRealizadosUC1_dtlProcedimentoRealizado";
 export const EXECUCAO = {
-  secao: "Dados da Execu",
-  colData: /\bData\b/i, // 37
-  colTabela: /Tabela/i, // 40
-  colCodigo: /C[oó]d\.?\s*Proc/i, // 41
-  colDescricao: /Descri/i, // 42
-  colQtde: /Qtde/i, // 43
-  colFator: /Fator/i, // 46
-  colValor: /Valor\s+Unit/i, // 47
-  incluirProcedimento: /Incluir\s+Procedimento/i,
+  data: (i: number) => `${LINHA}_txtDataExame_${i}_txtData_${i}`, // 37
+  tabela: (i: number) => `${LINHA}_ucProcedimento_${i}_ddlTabela_${i}`, // 40
+  codigo: (i: number) => `${LINHA}_ucProcedimento_${i}_txtCodigoProcedimento_${i}`, // 41
+  descricao: (i: number) => `${LINHA}_ucProcedimento_${i}_txtDescricaoProcedimento_${i}`, // 42
+  qtde: (i: number) => `${LINHA}_txtQtdeExame_${i}`, // 43
+  fator: (i: number) => `${LINHA}_txtPercRA_${i}`, // 46 Fator Red/Acresc
+  valor: (i: number) => `${LINHA}_txtValorUnitario_${i}`, // 47
+  /** O "Incluir Procedimento" de DENTRO de Dados da Execução (o outro é o da Solicitação). */
+  incluirProcedimento: "#ProcedimentosRealizadosUC1_lnkIncluirProcedimento",
 };
 
-/** Ícones da barra azul (por title/alt/src). */
+/**
+ * Ícones da barra azul (iframe toolbarMvcToAsp), pelo title. Confirmado no
+ * ensaio de 03/12/2026: Voltar, Limpar, Salvar (gravar.gif), Imprimir,
+ * Finalizar (finalizar.gif) na guia; Executar (engrenagem) no lote.
+ */
 export const BARRA = {
-  salvar: /salvar|gravar|disquete|save/i,
-  finalizar: /finaliz|l[aá]pis|edit|conclu/i,
-  executar: /executar|engrenagem|gear/i,
+  salvar: /Salvar/i,
+  finalizar: /Finalizar/i,
+  executar: /Executar/i,
 };
 
 export const LOTE = {

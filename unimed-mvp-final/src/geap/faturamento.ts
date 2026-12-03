@@ -3,29 +3,35 @@ import { Locator, Page } from "playwright";
 import { ConfigGeap } from "./config";
 import { ErroGeap, PassoGeap } from "./tipos";
 import { escolherReferenciaMaisRecente, extrairNumeroLote, extrairProtocolo, normalizarTexto } from "./regras";
-import { ANEXO, Alvo, BARRA, LOTE, MENU_ANEXO, MENU_LOTE, MENU_RECIBO, RECIBO } from "./seletores";
+import { ANEXO, Alvo, BARRA, LOTE, RECIBO, TELA } from "./seletores";
 import {
-  Dialogos, abrirMenu, campoPorRotulo, clicarIcone, esperarPostback, esperarTexto, irAoTopo,
+  Dialogos, Tela, TelaAberta, abrirTela, campoPorRotulo, paginaDe, clicarIcone, esperarPostback, esperarTexto, irAoTopo,
   preencherCampo, selecionarPorTexto,
 } from "./portal";
 import { marcarNaTabela } from "./tabelas";
 
-const alvoDe = (page: Page, a: Alvo, tipo: "input" | "select" = "input") => (): Locator =>
+const alvoDe = (page: Tela, a: Alvo, tipo: "input" | "select" = "input") => (): Locator =>
   a.css ? page.locator(a.css) : campoPorRotulo(page, a.rotulo, tipo);
 
-async function clicarAba(page: Page, texto: RegExp, config: ConfigGeap): Promise<void> {
+async function clicarAba(page: Tela, texto: RegExp, config: ConfigGeap): Promise<void> {
   await page.getByText(texto).locator("visible=true").first().click({ timeout: config.acaoTimeoutMs }).catch(() => {});
   await esperarPostback(page, config);
 }
 
-async function clicarMarcado(page: Page, marca: string, config: ConfigGeap): Promise<void> {
+async function clicarMarcado(page: Tela, marca: string, config: ConfigGeap): Promise<void> {
   await page.locator(`[data-robo-alvo="${marca}"]`).first().click({ timeout: config.acaoTimeoutMs });
 }
 
 /** Passo "gerar_lote": marca SÓ a guia deste job e gera o lote. Devolve o nº do lote. */
-export async function gerarLote(page: Page, numeroGuia: string, config: ConfigGeap, dialogos: Dialogos): Promise<string> {
+export async function gerarLote(
+  tiss: Page,
+  numeroGuia: string,
+  config: ConfigGeap,
+  dialogos: Dialogos
+): Promise<{ lote: string; tela: TelaAberta }> {
   const PASSO: PassoGeap = "gerar_lote";
-  await abrirMenu(page, config, PASSO, MENU_LOTE);
+  const tela = await abrirTela(tiss, config, PASSO, TELA.lote);
+  const page = tela.form;
   await clicarAba(page, LOTE.abaNovaRemessa, config);
   await selecionarPorTexto(page, config, PASSO, "Intercâmbio", alvoDe(page, LOTE.intercambio, "select"), (ops) =>
     ops.find((o) => normalizarTexto(o) === "NAO") ?? null
@@ -45,20 +51,20 @@ export async function gerarLote(page: Page, numeroGuia: string, config: ConfigGe
   await irAoTopo(page);
   dialogos.esperarConfirmacao(true);
   try {
-    if (!(await clicarIcone(page, BARRA.executar, config))) {
+    if (!(await clicarIcone(tela.barra, BARRA.executar, config))) {
       throw new ErroGeap(PASSO, 'Não achei o ícone "Executar" (engrenagem) na barra azul.');
     }
-    const msg = await esperarTexto(page, /Lote\(?s?\)?\s*\d+\s*,?\s*gerado\(?s?\)?\s+com\s+sucesso/i, config.navegacaoTimeoutMs);
+    const msg = await esperarTexto([tela.form, tela.barra], /Lote\(?s?\)?\s*\d+\s*,?\s*gerado\(?s?\)?\s+com\s+sucesso/i, config.navegacaoTimeoutMs);
     const lote = msg ? extrairNumeroLote(msg) : null;
     if (!lote) throw new ErroGeap(PASSO, 'Não apareceu "Lote(s) N, gerado(s) com sucesso".');
-    return lote;
+    return { lote, tela };
   } finally {
     dialogos.esperarConfirmacao(false);
   }
 }
 
 /** Nenhuma guia antiga pode ir junto no lote. */
-async function conferirSoUmaMarcada(page: Page, numeroGuia: string): Promise<void> {
+async function conferirSoUmaMarcada(page: Tela, numeroGuia: string): Promise<void> {
   const outras = await page
     .evaluate(() =>
       Array.from(document.querySelectorAll("input[type=checkbox]:checked")).filter(
@@ -72,11 +78,12 @@ async function conferirSoUmaMarcada(page: Page, numeroGuia: string): Promise<voi
 }
 
 /** Passo "enviar_lote": envia o lote e lê o protocolo do alerta. */
-export async function enviarLote(page: Page, numeroLote: string, config: ConfigGeap, dialogos: Dialogos): Promise<string> {
+export async function enviarLote(tela: TelaAberta, numeroLote: string, config: ConfigGeap, dialogos: Dialogos): Promise<string> {
   const PASSO: PassoGeap = "enviar_lote";
+  const page = tela.form;
   await clicarAba(page, LOTE.abaPesquisarRemessas, config);
   await irAoTopo(page);
-  await clicarIcone(page, BARRA.executar, config);
+  await clicarIcone(tela.barra, BARRA.executar, config);
   await esperarPostback(page, config);
 
   const achou = await marcarNaTabela(
@@ -114,7 +121,7 @@ export async function enviarLote(page: Page, numeroLote: string, config: ConfigG
 }
 
 /** Escolhe a referência (MM/AAAA) mais recente. Devolve o texto escolhido. */
-async function escolherReferencia(page: Page, config: ConfigGeap, passo: PassoGeap, a: Alvo): Promise<string> {
+async function escolherReferencia(page: Tela, config: ConfigGeap, passo: PassoGeap, a: Alvo): Promise<string> {
   let escolhida = "";
   await selecionarPorTexto(page, config, passo, "Referência", alvoDe(page, a, "select"), (ops) => {
     escolhida = escolherReferenciaMaisRecente(ops) ?? "";
@@ -124,9 +131,10 @@ async function escolherReferencia(page: Page, config: ConfigGeap, passo: PassoGe
 }
 
 /** Passo "recibo": acha o protocolo (paginando) e confere o recibo "Aceito". Devolve a referência usada. */
-export async function conferirRecibo(page: Page, protocolo: string, config: ConfigGeap): Promise<string> {
+export async function conferirRecibo(tiss: Page, protocolo: string, config: ConfigGeap): Promise<string> {
   const PASSO: PassoGeap = "recibo";
-  await abrirMenu(page, config, PASSO, MENU_RECIBO);
+  const tela = await abrirTela(tiss, config, PASSO, TELA.recibo);
+  const page = tela.form;
   const referencia = await escolherReferencia(page, config, PASSO, RECIBO.referencia);
 
   let achou = false;
@@ -147,27 +155,28 @@ export async function conferirRecibo(page: Page, protocolo: string, config: Conf
   await esperarPostback(page, config);
 
   // O recibo pode abrir na mesma aba ou numa nova.
-  const novaAba = page.context().waitForEvent("page", { timeout: 8000 }).catch(() => null);
+  const novaAba = paginaDe(page).context().waitForEvent("page", { timeout: 8000 }).catch(() => null);
   const botao = page.getByRole("button", { name: RECIBO.botaoExecutar }).first();
   if (await botao.isVisible().catch(() => false)) await botao.click();
-  else if (!(await clicarIcone(page, BARRA.executar, config))) {
+  else if (!(await clicarIcone(tela.barra, BARRA.executar, config))) {
     throw new ErroGeap(PASSO, 'Não achei o botão "Executar" do recibo.');
   }
-  const aba = (await novaAba) ?? page;
+  const novaAberta = await novaAba;
+  const aba: Tela = novaAberta ?? page;
   await aba.waitForLoadState("domcontentloaded").catch(() => {});
   const aceito = await esperarTexto(aba, RECIBO.tituloAceito, config.navegacaoTimeoutMs);
   const semErros = aceito ? await esperarTexto(aba, RECIBO.semErros, 5000) : null;
   if (!aceito || !semErros) {
     const corpo = (await aba.locator("body").innerText().catch(() => "")).replace(/\s+/g, " ").trim().slice(0, 300);
-    if (aba !== page) await aba.close().catch(() => {});
+    if (novaAberta) await novaAberta.close().catch(() => {});
     throw new ErroGeap(PASSO, `O recibo não veio "Aceito" sem erros. A tela mostrou: "${corpo}"`);
   }
-  if (aba !== page) await aba.close().catch(() => {});
+  if (novaAberta) await novaAberta.close().catch(() => {});
   return referencia;
 }
 
 /** Escolhe em <select> a opção que contém o número, ou preenche o campo. */
-async function escolherNumero(page: Page, config: ConfigGeap, passo: PassoGeap, rotulo: string, a: Alvo, numero: string) {
+async function escolherNumero(page: Tela, config: ConfigGeap, passo: PassoGeap, rotulo: string, a: Alvo, numero: string) {
   const sel = campoPorRotulo(page, a.rotulo, "select").first();
   const ehSelect = a.css ? (await page.locator(a.css).first().evaluate((e) => e.tagName).catch(() => "")) === "SELECT"
     : await sel.isVisible().catch(() => false);
@@ -182,14 +191,14 @@ async function escolherNumero(page: Page, config: ConfigGeap, passo: PassoGeap, 
 
 /** Passo "anexo": envia a foto da guia como AUTORIZAÇÃO PRÉVIA. */
 export async function enviarAnexo(
-  page: Page,
+  tiss: Page,
   args: { referencia: string; protocolo: string; numeroGuia: string; arquivo: string },
   config: ConfigGeap,
   dialogos: Dialogos
 ): Promise<void> {
   const PASSO: PassoGeap = "anexo";
   if (!fs.existsSync(args.arquivo)) throw new ErroGeap(PASSO, "A foto da guia não foi baixada para enviar como anexo.");
-  await abrirMenu(page, config, PASSO, MENU_ANEXO);
+  const page = (await abrirTela(tiss, config, PASSO, TELA.anexo)).form;
 
   await selecionarPorTexto(page, config, PASSO, "Referência", alvoDe(page, ANEXO.referencia, "select"), (ops) =>
     ops.find((o) => normalizarTexto(o) === normalizarTexto(args.referencia)) ?? escolherReferenciaMaisRecente(ops)

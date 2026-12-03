@@ -1,9 +1,9 @@
 import fs from "fs";
 import path from "path";
-import { Dialog, Locator, Page } from "playwright";
+import { Dialog, Frame, Locator, Page } from "playwright";
 import { ConfigGeap } from "./config";
 import { ErroGeap, PassoGeap } from "./tipos";
-import { normalizarTexto } from "./regras";
+import { lerValorBR, normalizarTexto } from "./regras";
 
 /**
  * Ajudantes do portal geap.topsaude.com.br.
@@ -12,10 +12,27 @@ import { normalizarTexto } from "./regras";
  * recarregamento (postback) de ~1s que volta a rolagem para o topo e recria os
  * elementos. Por isso cada campo é localizado DE NOVO depois de cada
  * recarregamento (nunca guardar o Locator de antes) e o valor é conferido.
+ *
+ * As telas de Digitação TISS (guia SP/SADT, lote) abrem num IFRAME
+ * (`principal2`) e a barra azul (disquete, lápis, engrenagem) fica em OUTRO
+ * iframe (`toolbarMvcToAsp`). 2ª via de recibo e Anexo Conta Médica são
+ * carregadas direto na página. Por isso quase tudo aqui recebe uma `Tela`
+ * (página ou iframe).
  */
 
+export type Tela = Page | Frame;
+
+/** A tela aberta: onde ficam os campos e onde fica a barra de ícones. */
+export interface TelaAberta {
+  form: Tela;
+  barra: Tela;
+}
+
+const ehFrame = (t: Tela): t is Frame => typeof (t as Frame).parentFrame === "function";
+export const paginaDe = (t: Tela): Page => (ehFrame(t) ? t.page() : t);
+
 /** Espera o recarregamento do portal terminar: rede ociosa + sem postback assíncrono. */
-export async function esperarPostback(page: Page, config: ConfigGeap): Promise<void> {
+export async function esperarPostback(page: Tela, config: ConfigGeap): Promise<void> {
   await page.waitForTimeout(300);
   await page.waitForLoadState("domcontentloaded", { timeout: config.postbackTimeoutMs }).catch(() => {});
   await page.waitForLoadState("networkidle", { timeout: config.postbackTimeoutMs }).catch(() => {});
@@ -39,6 +56,13 @@ export async function esperarPostback(page: Page, config: ConfigGeap): Promise<v
 
 /** Comparação tolerante de valor de campo (máscaras de data, pontos, caixa). */
 export function valorConfere(atual: string, esperado: string): boolean {
+  // Número: o portal formata sozinho ("1" vira "1,00", "66" vira "66,00").
+  const numerico = (t: string) => /^\s*\d[\d.,]*\s*$/.test(t) && !/\d{2}\/\d{2}\/\d{4}/.test(t);
+  if (numerico(atual) && numerico(esperado) && /[.,]/.test(atual + esperado)) {
+    const a = lerValorBR(atual);
+    const b = lerValorBR(esperado);
+    if (a !== null && b !== null) return Math.abs(a - b) < 0.005;
+  }
   const limpa = (t: string) => normalizarTexto(t).replace(/[^A-Z0-9]/g, "");
   return limpa(atual) === limpa(esperado);
 }
@@ -48,7 +72,7 @@ export function valorConfere(atual: string, esperado: string): boolean {
  * `localizar` é chamado de novo a cada tentativa. Até 3 tentativas.
  */
 export async function preencherCampo(
-  page: Page,
+  page: Tela,
   config: ConfigGeap,
   passo: PassoGeap,
   rotulo: string,
@@ -78,7 +102,7 @@ export async function preencherCampo(
 
 /** Escolhe uma opção de <select> pelo TEXTO (nunca pelo índice) e confere. */
 export async function selecionarPorTexto(
-  page: Page,
+  page: Tela,
   config: ConfigGeap,
   passo: PassoGeap,
   rotulo: string,
@@ -114,7 +138,7 @@ export const opcaoQueComeca = (inicio: string) => (opcoes: string[]) =>
  * estiver mapeado em seletores.ts (descoberto no ensaio).
  */
 export function campoPorRotulo(
-  raiz: Page | Locator,
+  raiz: Tela | Locator,
   rotulo: string,
   tipo: "input" | "select" | "textarea" = "input"
 ): Locator {
@@ -164,16 +188,19 @@ export async function abrirMenu(
 
 /** Espera um texto aparecer na página (mensagem do portal). Devolve o texto inteiro achado. */
 export async function esperarTexto(
-  page: Page,
+  telas: Tela | Tela[],
   padrao: RegExp,
   timeoutMs: number
 ): Promise<string | null> {
+  const lista = Array.isArray(telas) ? telas : [telas];
   const limite = Date.now() + timeoutMs;
   while (Date.now() < limite) {
-    const corpo = await page.locator("body").innerText({ timeout: 5000 }).catch(() => "");
-    const m = corpo.match(padrao);
-    if (m) return m[0];
-    await page.waitForTimeout(500);
+    for (const t of lista) {
+      const corpo = await t.locator("body").innerText({ timeout: 5000 }).catch(() => "");
+      const m = corpo.match(padrao);
+      if (m) return m[0];
+    }
+    await lista[0].waitForTimeout(500);
   }
   return null;
 }
@@ -209,7 +236,7 @@ export class Dialogos {
 
 /** Print + HTML da tela, para diagnóstico. Nunca levanta erro. */
 export async function salvarDump(
-  page: Page | null,
+  page: Tela | null,
   pasta: string,
   nome: string
 ): Promise<{ screenshot_path: string | null; html_path: string | null }> {
@@ -219,13 +246,21 @@ export async function salvarDump(
     const base = path.resolve(pasta, nome.replace(/[^a-zA-Z0-9_-]/g, "_"));
     let screenshot_path: string | null = `${base}.png`;
     let html_path: string | null = `${base}.html`;
-    await page.screenshot({ path: screenshot_path, fullPage: true }).catch(() => {
+    await paginaDe(page).screenshot({ path: screenshot_path, fullPage: true }).catch(() => {
       screenshot_path = null;
     });
     try {
       fs.writeFileSync(html_path, await page.content(), "utf-8");
     } catch {
       html_path = null;
+    }
+    // O conteúdo de verdade fica nos iframes: grava um HTML por iframe.
+    const frames = ehFrame(page) ? page.childFrames() : page.frames().filter((f) => f !== page.mainFrame());
+    let i = 0;
+    for (const f of frames) {
+      i++;
+      const html = await f.content().catch(() => "");
+      if (html) fs.writeFileSync(`${base}-iframe${i}-${(f.name() || "sem-nome").replace(/[^a-zA-Z0-9_-]/g, "_")}.html`, html, "utf-8");
     }
     return { screenshot_path, html_path };
   } catch {
@@ -253,7 +288,7 @@ export async function comTempoMaximo<T>(passo: PassoGeap, ms: number, fn: () => 
  * Clica num ícone da barra (disquete, lápis, engrenagem) pelo title/alt e,
  * se não houver, pelo nome da imagem. Devolve false se não achou.
  */
-export async function clicarIcone(page: Page, padrao: RegExp, config: ConfigGeap): Promise<boolean> {
+export async function clicarIcone(page: Tela, padrao: RegExp, config: ConfigGeap): Promise<boolean> {
   const marcou = await page
     .evaluate(
       ({ source, flags }) => {
@@ -280,6 +315,50 @@ export async function clicarIcone(page: Page, padrao: RegExp, config: ConfigGeap
 }
 
 /** Sobe a página até o topo (a barra azul fica lá). */
-export async function irAoTopo(page: Page): Promise<void> {
+export async function irAoTopo(page: Tela): Promise<void> {
   await page.evaluate(() => window.scrollTo(0, 0)).catch(() => {});
+}
+
+/** Espera o iframe `nome` da página carregar algo (não em branco). */
+async function esperarFrame(page: Page, nome: string, config: ConfigGeap): Promise<Frame | null> {
+  const limite = Date.now() + config.navegacaoTimeoutMs;
+  while (Date.now() < limite) {
+    const f = page.frame({ name: nome });
+    if (f && f.url() && f.url() !== "about:blank") {
+      await f.waitForLoadState("domcontentloaded", { timeout: config.navegacaoTimeoutMs }).catch(() => {});
+      return f;
+    }
+    await page.waitForTimeout(300);
+  }
+  return null;
+}
+
+/**
+ * Abre uma tela do TISS pelo link do menu (o `data-href` do item), sem
+ * depender de passar o mouse no menu: clica no próprio link, que chama o
+ * `abrirLink` do portal. Devolve onde ficam os campos e a barra de ícones.
+ */
+export async function abrirTela(tiss: Page, config: ConfigGeap, passo: PassoGeap, chave: string): Promise<TelaAberta> {
+  const achou = await tiss
+    .evaluate((c) => {
+      const a = Array.from(document.querySelectorAll("a[data-href]")).find((e) =>
+        (e.getAttribute("data-href") || "").includes(c)
+      ) as HTMLElement | undefined;
+      if (!a) return false;
+      a.click();
+      return true;
+    }, chave)
+    .catch(() => false);
+  if (!achou) throw new ErroGeap(passo, `Não achei no menu do TISS o item "${chave}".`);
+
+  let tela: TelaAberta = { form: tiss, barra: tiss };
+  if (/DigitacaoTiss/i.test(chave)) {
+    const form = await esperarFrame(tiss, "principal2", config);
+    if (!form) throw new ErroGeap(passo, `A tela "${chave}" não abriu.`);
+    const barra = (await esperarFrame(tiss, "toolbarMvcToAsp", config)) ?? form;
+    tela = { form, barra };
+  }
+  await esperarPostback(tela.form, config);
+  if (config.dumpTelasDir) await salvarDump(tiss, config.dumpTelasDir, `tela-${chave.split("/").pop()}`);
+  return tela;
 }
