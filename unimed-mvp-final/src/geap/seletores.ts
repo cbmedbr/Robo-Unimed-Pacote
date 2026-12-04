@@ -129,14 +129,14 @@ export const RECIBO = {
 };
 
 export const ANEXO = {
-  referencia: { rotulo: "Refer" } as Alvo,
+  referencia: { rotulo: "Refer", css: "#dropReferencia" } as Alvo,
   avisoNrs: /Lista\s+de\s+Nrs\s+obtida/i,
-  nr: { rotulo: "NR" } as Alvo,
+  nr: { rotulo: "NR", css: "#dropNr" } as Alvo,
   avisoContas: /Lista\s+de\s+Contas\s+obtida/i,
-  conta: { rotulo: "Conta" } as Alvo,
-  tipoAnexo: { rotulo: "Tipo Anexo" } as Alvo,
+  conta: { rotulo: "Conta", css: "#dropConta" } as Alvo,
+  tipoAnexo: { rotulo: "Tipo Anexo", css: "#dropTipoAnexo" } as Alvo,
   tipoAutorizacao: "AUTORIZAÇÃO PRÉVIA",
-  descricao: { rotulo: "Descri" } as Alvo, // "Descrição Novo Anexo"
+  descricao: { rotulo: "Descri", css: "#txtAnexoDesc" } as Alvo, // "Descrição Novo Anexo"
   textoDescricao: "autorização",
   inputArquivo: "input[type='file']",
   botaoProcessar: /^\s*Processar\s*$/i,

@@ -202,9 +202,15 @@ async function escolherNumero(page: Tela, config: ConfigGeap, passo: PassoGeap, 
   const ehSelect = a.css ? (await page.locator(a.css).first().evaluate((e) => e.tagName).catch(() => "")) === "SELECT"
     : await sel.isVisible().catch(() => false);
   if (ehSelect) {
-    await selecionarPorTexto(page, config, passo, rotulo, alvoDe(page, a, "select"), (ops) =>
-      ops.find((o) => o.replace(/\D/g, "") === numero || new RegExp(`\\b${numero}\\b`).test(o)) ?? null
-    );
+    const casa = (o: string) => o.replace(/\D/g, "") === numero || new RegExp(`\\b${numero}\\b`).test(o);
+    // Sexto teste real: a lista chega depois do aviso "obtida"; espera a opção aparecer.
+    const limite = Date.now() + config.navegacaoTimeoutMs;
+    while (Date.now() < limite) {
+      const ops = await alvoDe(page, a, "select")().first().locator("option").allInnerTexts().catch(() => [] as string[]);
+      if (ops.some((o) => casa(o.trim()))) break;
+      await page.waitForTimeout(500);
+    }
+    await selecionarPorTexto(page, config, passo, rotulo, alvoDe(page, a, "select"), (ops) => ops.find(casa) ?? null);
   } else {
     await preencherCampo(page, config, passo, rotulo, alvoDe(page, a), numero);
   }

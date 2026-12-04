@@ -894,6 +894,10 @@ mensagem em português simples, números parciais preservados.
 - **Recibo (sexto teste real):** 2ª via de recibo entrega: referência mais recente, pagina até achar o protocolo,
   marca o rádio e clica em `#btnExecutar` (espera aparecer). Confere "Recibo de Entrega de Arquivo - Aceito" e
   "Não houve ocorrência de erros". Só leitura.
+- **Anexo (sexto teste real):** Anexo Conta Médica com ids fixos: `#dropReferencia` (a do recibo), `#dropNr`
+  (o NR é o nº do protocolo), `#dropConta` (texto = nº da guia), `#dropTipoAnexo` (AUTORIZAÇÃO PRÉVIA),
+  `#txtAnexoDesc`, `input[type=file]`, botão "Processar". NR e conta chegam depois do aviso "obtida": o robô
+  espera a opção aparecer.
 - **Pesquisa Guia (só leitura):** aba `__tab_TabContainerGuia_TPPesquisaGuia`, emissão de/até
   (`..._txtInicioEmissao_txtData`, `..._txtFimEmissao_txtData`), "Executar" da barra lista; o número da guia é um
   link que abre a guia. O filtro "Situação" (`..._ddlSituacao`) vem em "Em Digitação" e não tem "todas": a retomada

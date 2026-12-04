@@ -6,6 +6,14 @@
 
 ## 04/12/2026
 
+### GEAP: sexto teste real — recibo Aceito; anexo parou em "Conta"
+**Arquivos:** `unimed-mvp-final/src/geap/{faturamento,seletores}.ts`
+
+O recibo saiu Aceito. No Anexo Conta Médica o robô escolheu referência e NR, mas não achou a conta. Os campos
+agora são achados pelos ids (`#dropReferencia`, `#dropNr`, `#dropConta`, `#dropTipoAnexo`, `#txtAnexoDesc`) e,
+no NR e na conta, o robô espera a opção certa chegar na lista antes de escolher. Conferido no portal só
+preenchendo as listas (sem anexar e sem Processar): 12/2026, NR = protocolo, conta = nº da guia, AUTORIZAÇÃO PRÉVIA.
+
 ### GEAP: sexto teste real — lote ENVIADO (protocolo gravado); recibo não achava o "Executar"
 **Arquivos:** `unimed-mvp-final/src/geap/{faturamento,seletores}.ts`
 
