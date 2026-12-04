@@ -175,8 +175,10 @@ export async function conferirRecibo(tiss: Page, protocolo: string, config: Conf
 
   // O recibo pode abrir na mesma aba ou numa nova.
   const novaAba = paginaDe(page).context().waitForEvent("page", { timeout: 8000 }).catch(() => null);
-  const botao = page.getByRole("button", { name: RECIBO.botaoExecutar }).first();
-  if (await botao.isVisible().catch(() => false)) await botao.click();
+  // Sexto teste real: o botão é <button id="btnExecutar"> com ícone; espera aparecer.
+  const botao = page.locator(RECIBO.botaoExecutarId).or(page.getByRole("button", { name: RECIBO.botaoExecutar })).first();
+  const temBotao = await botao.waitFor({ state: "visible", timeout: config.acaoTimeoutMs }).then(() => true).catch(() => false);
+  if (temBotao) await botao.click({ timeout: config.acaoTimeoutMs });
   else if (!(await clicarIcone(tela.barra, BARRA.executar, config))) {
     throw new ErroGeap(PASSO, 'Não achei o botão "Executar" do recibo.');
   }

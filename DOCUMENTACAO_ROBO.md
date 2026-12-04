@@ -891,6 +891,9 @@ mensagem em português simples, números parciais preservados.
 - **Enviar lote (sexto teste real):** aba Pesquisar Remessas, filtro "Nº Lote"
   (`#TabContainerRemessa_PesquisaRemessa_txtNumeroLote`), situação padrão "1 - Liberado para Emissão". O "Executar"
   recarrega o quadro inteiro: o robô espera a linha do lote com o botão "Enviar" aparecer antes de clicar.
+- **Recibo (sexto teste real):** 2ª via de recibo entrega: referência mais recente, pagina até achar o protocolo,
+  marca o rádio e clica em `#btnExecutar` (espera aparecer). Confere "Recibo de Entrega de Arquivo - Aceito" e
+  "Não houve ocorrência de erros". Só leitura.
 - **Pesquisa Guia (só leitura):** aba `__tab_TabContainerGuia_TPPesquisaGuia`, emissão de/até
   (`..._txtInicioEmissao_txtData`, `..._txtFimEmissao_txtData`), "Executar" da barra lista; o número da guia é um
   link que abre a guia. O filtro "Situação" (`..._ddlSituacao`) vem em "Em Digitação" e não tem "todas": a retomada

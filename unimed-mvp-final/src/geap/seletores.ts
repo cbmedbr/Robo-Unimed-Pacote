@@ -123,6 +123,7 @@ export const RECIBO = {
   colProtocolos: /Protocolo/i,
   proximo: /Pr[oó]ximo/i,
   botaoExecutar: /^\s*Executar\s*$/i,
+  botaoExecutarId: "#btnExecutar",
   tituloAceito: /Recibo\s+de\s+Entrega\s+de\s+Arquivo\s*-\s*Aceito/i,
   semErros: /N[aã]o\s+houve\s+ocorr[eê]ncia\s+de\s+erros/i,
 };

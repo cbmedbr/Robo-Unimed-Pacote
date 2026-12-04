@@ -6,6 +6,14 @@
 
 ## 04/12/2026
 
+### GEAP: sexto teste real — lote ENVIADO (protocolo gravado); recibo não achava o "Executar"
+**Arquivos:** `unimed-mvp-final/src/geap/{faturamento,seletores}.ts`
+
+Com a correção do envio, o lote foi enviado e o protocolo gravado. Na 2ª via de recibo o protocolo foi achado
+(paginando) e marcado, mas o botão `<button id="btnExecutar">` (texto + ícone) não era reconhecido pelo nome.
+Agora o robô usa o id e espera o botão aparecer. Testado de verdade (a 2ª via só mostra o recibo): "Aceito",
+sem erros.
+
 ### GEAP: sexto teste real (retomada) — lote gerado; enviar_lote leu a tabela cedo demais
 **Arquivos:** `unimed-mvp-final/src/geap/{faturamento,seletores}.ts`
 
