@@ -139,6 +139,8 @@ export const ANEXO = {
   descricao: { rotulo: "Descri", css: "#txtAnexoDesc" } as Alvo, // "Descrição Novo Anexo"
   textoDescricao: "autorização",
   inputArquivo: "input[type='file']",
+  /** Cartão do arquivo no Dropzone depois do envio (o modelo escondido não tem dz-success). */
+  arquivoEnviado: ".dz-preview.dz-success:not(.dz-error)",
   botaoProcessar: /^\s*Processar\s*$/i,
   avisoSalvo: /Dados\s+Salvos\s+com\s+sucesso/i,
 };

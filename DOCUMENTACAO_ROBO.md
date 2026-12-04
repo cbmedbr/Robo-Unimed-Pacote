@@ -896,7 +896,8 @@ mensagem em português simples, números parciais preservados.
   "Não houve ocorrência de erros". Só leitura.
 - **Anexo (sexto teste real):** Anexo Conta Médica com ids fixos: `#dropReferencia` (a do recibo), `#dropNr`
   (o NR é o nº do protocolo), `#dropConta` (texto = nº da guia), `#dropTipoAnexo` (AUTORIZAÇÃO PRÉVIA),
-  `#txtAnexoDesc`, `input[type=file]`, botão "Processar". NR e conta chegam depois do aviso "obtida": o robô
+  `#txtAnexoDesc`, `input[type=file]`, botão "Processar". O envio do arquivo é confirmado pelo cartão do Dropzone `.dz-preview.dz-success` (PDF
+  não tem miniatura e o portal renomeia o arquivo). NR e conta chegam depois do aviso "obtida": o robô
   espera a opção aparecer.
 - **Pesquisa Guia (só leitura):** aba `__tab_TabContainerGuia_TPPesquisaGuia`, emissão de/até
   (`..._txtInicioEmissao_txtData`, `..._txtFimEmissao_txtData`), "Executar" da barra lista; o número da guia é um

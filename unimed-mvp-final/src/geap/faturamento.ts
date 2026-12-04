@@ -250,13 +250,18 @@ export async function enviarAnexo(
     throw new ErroGeap(PASSO, "Não consegui colocar a foto da guia na área de anexos.");
   }
   await esperarPostback(page, config);
-  const nome = args.arquivo.split(/[\\/]/).pop() ?? "";
-  const miniatura = await page
-    .locator(`img[src^="blob:"], img[src^="data:"], :text("${nome.replace(/"/g, "")}")`)
+  // Sexto teste real: PDF não tem miniatura e o portal renomeia o arquivo. O
+  // sinal certo é o do próprio Dropzone: o cartão do arquivo com "dz-success".
+  const subiu = await page
+    .locator(ANEXO.arquivoEnviado)
     .first()
-    .isVisible({ timeout: 10000 })
+    .waitFor({ state: "attached", timeout: config.navegacaoTimeoutMs })
+    .then(() => true)
     .catch(() => false);
-  if (!miniatura) throw new ErroGeap(PASSO, "A foto foi colocada, mas a miniatura não apareceu na área de anexos.");
+  if (!subiu) {
+    const erro = await page.locator(".dz-preview.dz-error [data-dz-errormessage]").first().innerText().catch(() => "");
+    throw new ErroGeap(PASSO, `A foto foi colocada, mas o portal não confirmou o envio na área de anexos.${erro ? ` Aviso: ${erro}` : ""}`);
+  }
 
   dialogos.esperarConfirmacao(true);
   try {

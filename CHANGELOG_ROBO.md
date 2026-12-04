@@ -6,6 +6,14 @@
 
 ## 04/12/2026
 
+### GEAP: anexo em PDF parava esperando a miniatura
+**Arquivos:** `unimed-mvp-final/src/geap/{faturamento,seletores}.ts`
+
+O sexto teste real (guia em foto) concluiu de ponta a ponta. No trabalho seguinte a guia era PDF: o arquivo
+subiu (cartão com o sinal verde), mas o Dropzone não faz miniatura de PDF e renomeia o arquivo, e o robô parou
+em "a miniatura não apareceu" antes do Processar (nada foi gravado). Agora a confirmação é o cartão do arquivo
+com `dz-success` (sem `dz-error`); se o portal recusar, a mensagem de erro do Dropzone vai junto.
+
 ### GEAP: sexto teste real — recibo Aceito; anexo parou em "Conta"
 **Arquivos:** `unimed-mvp-final/src/geap/{faturamento,seletores}.ts`
 
