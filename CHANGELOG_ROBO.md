@@ -4,6 +4,19 @@
 
 ---
 
+## 04/12/2026
+
+### GEAP: quinto teste real — guia salva e FINALIZADA; gerar lote parou no Intercâmbio
+**Arquivos:** `unimed-mvp-final/src/geap/{faturamento,seletores,tabelas}.ts`
+
+A guia passou por Salvar e Finalizar (apareceu na Nova Remessa do Lote de Faturamento). O `gerar_lote` parou em
+"Não achei a opção certa em Intercâmbio": é um par de botões de opção (`chkIntercambio_0` = Não, já marcado), não
+select. Agora o robô só garante o "Não". E o leitor de tabelas recusava cabeçalho com a caixa "selecionar tudo"
+(a Nova Remessa tem): passa a aceitar caixa de marcar no cabeçalho. Conferido contra o HTML real (offline): acha a
+linha da guia e marca só a caixa dela.
+
+---
+
 ## 03/12/2026
 
 ### GEAP: quarto teste real — guia SALVA, Finalizar quebrou no servidor do portal

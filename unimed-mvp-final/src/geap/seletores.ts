@@ -97,7 +97,9 @@ export const BARRA = {
 export const LOTE = {
   abaNovaRemessa: /Nova\s+Remessa/i,
   abaPesquisarRemessas: /Pesquisar\s+Remessas/i,
-  intercambio: { rotulo: "Interc" } as Alvo, // "Intercâmbio" (select)
+  intercambio: { rotulo: "Interc" } as Alvo,
+  /** Intercâmbio = botões de opção; o "Não" (value N). Confirmado no 5º teste real. */
+  intercambioNao: "#TabContainerRemessa_TPNovaRemessa_chkIntercambio_0",
   colNumeroGuia: /N[º°o.]*\s*Guia/i,
   colNumeroLote: /N[º°o.]*\s*Lote/i,
   colSituacao: /Situa/i,

@@ -33,9 +33,16 @@ export async function gerarLote(
   const tela = await abrirTela(tiss, config, PASSO, TELA.lote);
   const page = tela.form;
   await clicarAba(page, LOTE.abaNovaRemessa, config);
-  await selecionarPorTexto(page, config, PASSO, "Intercâmbio", alvoDe(page, LOTE.intercambio, "select"), (ops) =>
-    ops.find((o) => normalizarTexto(o) === "NAO") ?? null
-  );
+  // Intercâmbio é um par de botões de opção (Não/Sim, 5º teste real); o "Não"
+  // costuma vir marcado. Só garante.
+  const naoIntercambio = page.locator(LOTE.intercambioNao).first();
+  if ((await naoIntercambio.count()) === 0) {
+    throw new ErroGeap(PASSO, 'Não achei a opção "Não" de Intercâmbio na Nova Remessa.');
+  }
+  if (!(await naoIntercambio.isChecked().catch(() => false))) {
+    await naoIntercambio.check({ timeout: config.acaoTimeoutMs });
+    await esperarPostback(page, config);
+  }
 
   const achou = await marcarNaTabela(
     page,

@@ -69,7 +69,7 @@ export async function marcarNaTabela(page: Tela, busca: BuscaNaTabela, marca: st
       for (const t of Array.from(document.querySelectorAll("table"))) {
         for (const tr of linhasDe(t)) {
           const txt = limpa(tr.textContent);
-          if (exige.every((r) => r.test(txt)) && tr.querySelectorAll("input:not([type=hidden])").length === 0) {
+          if (exige.every((r) => r.test(txt)) && tr.querySelectorAll("input:not([type=hidden]):not([type=checkbox]):not([type=radio]), select, textarea").length === 0) {
             const aninhadas = t.querySelectorAll("table").length;
             if (!melhor || aninhadas < melhor.aninhadas) melhor = { tabela: t, cab: tr, aninhadas };
             break;
