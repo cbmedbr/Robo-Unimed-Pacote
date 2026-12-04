@@ -802,6 +802,13 @@ impresso e são ajustados no modo ensaio (abaixo).
   "Guia já criada no portal (número X). Precisa conferência manual antes de reprocessar." (servidor e robô
   checam). O auto-reset de jobs travados do `index.ts` **não** mexe nesta tabela: voltar um job GEAP para
   `pendente` sozinho poderia criar guia duplicada.
+- **Retomada (04/12/2026):** a gestão clica em "Retomar no robô" no CRM (RPC `geap_retomar_execucao`, migration
+  424 do CRM): o job volta para `pendente` com `retomar = true`. Só com `retomar` o servidor deixa passar job que
+  já tem número de guia; ao pegar o job grava `retomar = false` e manda `retomar: true` no input do robô. O robô
+  (`retomada.ts`) **nunca cria guia nova**: se ainda não há lote, acha a guia pela "Pesquisa Guia" e lê a
+  situação. "Em Digitação": abre e finaliza. "Digitação Concluída": segue. Outra situação (Enviada etc.): para
+  sem mexer, erro passo `retomada`. Depois segue dos números gravados: gera lote só se não há lote, envia só se
+  não há protocolo, e faz recibo e anexo.
 - **Números na hora:** o robô imprime `@@GEAP_NUMEROS {...}` assim que lê cada número (guia logo depois de
   salvar, lote logo depois de gerar, protocolo logo depois de enviar); o servidor grava na mesma hora.
   Número já gravado nunca é apagado nem trocado (`numerosParaGravar`).
@@ -883,7 +890,9 @@ mensagem em português simples, números parciais preservados.
   Finalizar o robô confere os numéricos do Executante; a página "Server Error" vira mensagem curta.
 - **Pesquisa Guia (só leitura):** aba `__tab_TabContainerGuia_TPPesquisaGuia`, emissão de/até
   (`..._txtInicioEmissao_txtData`, `..._txtFimEmissao_txtData`), "Executar" da barra lista; o número da guia é um
-  link que abre a guia. É o caminho para a retomada (abrir guia "Em Digitação" e só finalizar), ainda não feito.
+  link que abre a guia. O filtro "Situação" (`..._ddlSituacao`) vem em "Em Digitação" e não tem "todas": a retomada
+  pesquisa `EM_DIGITACAO`, depois `DIGITACAO_CONCLUIDA`, depois `ENVIADA`, e procura o ícone "Executar" de novo
+  a cada volta (o postback redesenha a barra).
 - **tsx x navegador (terceiro teste real):** o servidor roda o robô com tsx (esbuild), que injeta `__name(...)` nas
   funções nomeadas; dentro do navegador isso não existe e o `evaluate()` quebrava. `executar.ts` define um
   `__name` neutro por `context.addInitScript`. O ensaio roda com o mesmo tsx do servidor para não divergir.

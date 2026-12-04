@@ -4,11 +4,12 @@ import { Browser, chromium, Page } from "playwright";
 import { ConfigGeap, carregarConfigGeap } from "./config";
 import { ErroGeap, InputGeap, NumerosGeap, PassoGeap, ResultadoGeap } from "./tipos";
 import { agoraIsoBrasilia, mensagemRetomada, problemasDoPayload } from "./regras";
-import { Dialogos, comTempoMaximo, procurarIcone, salvarDump } from "./portal";
+import { Dialogos, TelaAberta, abrirTela, comTempoMaximo, procurarIcone, salvarDump } from "./portal";
+import { abrirGuiaExistente, localizarGuiaExistente } from "./retomada";
 import { fazerLoginGeap } from "./login";
 import { finalizarGuia, preencherGuia, salvarGuia } from "./guia";
 import { conferirRecibo, enviarAnexo, enviarLote, gerarLote } from "./faturamento";
-import { BARRA, GUIA } from "./seletores";
+import { BARRA, GUIA, TELA } from "./seletores";
 
 /** Marcador que o servidor lê no stdout para gravar cada número NA HORA. */
 export const MARCADOR_NUMEROS = "@@GEAP_NUMEROS";
@@ -72,8 +73,13 @@ export async function executarGeap(input: InputGeap, opcoes: OpcoesExecucaoGeap 
   });
 
   // TRAVA ANTI-DUPLICAÇÃO: guia já criada no portal não é criada de novo.
+  // Só a retomada pedida pela gestão (input.retomar) segue dos números.
+  const retomar = input.retomar === true;
   const retomada = mensagemRetomada(numeros);
-  if (retomada && !opcoes.ensaio) return erro("retomada", retomada);
+  if (retomada && !opcoes.ensaio && !retomar) return erro("retomada", retomada);
+  if (retomar && !numeros.numero_guia_prestador) {
+    return erro("retomada", "Retomada pedida sem número de guia: não há o que retomar. Use Tentar de novo.");
+  }
 
   const problemas = problemasDoPayload(p);
   if (problemas.length) return erro("criar_guia", `Dados da guia com problema: ${problemas.join(" ")}`);
@@ -102,6 +108,30 @@ export async function executarGeap(input: InputGeap, opcoes: OpcoesExecucaoGeap 
     const dialogos = new Dialogos(tiss);
     if (cfg.dumpTelasDir) await salvarDump(tiss, cfg.dumpTelasDir, "tiss-inicio");
     console.log(`[geap ${jobId}] login ok`);
+
+    if (retomar) {
+      // ── RETOMADA: acha a guia existente; finaliza só se ainda estiver Em Digitação.
+      const guiaExistente = numeros.numero_guia_prestador!;
+      console.log(`[geap ${jobId}] retomada a partir dos números gravados`);
+      if (!numeros.numero_lote) {
+        passo = "retomada";
+        const achada = await comTempoMaximo(passo, cfg.passoTimeoutMs, () => localizarGuiaExistente(tiss!, guiaExistente, cfg));
+        console.log(`[geap ${jobId}] guia achada no portal: ${achada.texto}`);
+        if (achada.situacao === "em_digitacao") {
+          passo = "finalizar_guia";
+          await comTempoMaximo(passo, cfg.passoTimeoutMs, async () => {
+            await abrirGuiaExistente(achada.tela, guiaExistente, cfg);
+            await finalizarGuia(achada.tela, guiaExistente, cfg, dialogos);
+          });
+        } else if (achada.situacao !== "digitacao_concluida") {
+          throw new ErroGeap(
+            "retomada",
+            `A guia ${guiaExistente} está "${achada.texto}" no portal e não há lote gravado. Parei sem mexer: confira no portal e use Concluir manualmente.`
+          );
+        }
+      }
+      return await terminar(guiaExistente);
+    }
 
     passo = "criar_guia";
     const telaGuia = await comTempoMaximo(passo, cfg.passoTimeoutMs, () => preencherGuia(tiss!, p, cfg));
@@ -160,35 +190,53 @@ export async function executarGeap(input: InputGeap, opcoes: OpcoesExecucaoGeap 
     passo = "finalizar_guia";
     await comTempoMaximo(passo, cfg.passoTimeoutMs, () => finalizarGuia(telaGuia, guia, cfg, dialogos));
 
-    passo = "gerar_lote";
-    const { lote, tela: telaLote } = await comTempoMaximo(passo, cfg.passoTimeoutMs, () => gerarLote(tiss!, guia, cfg, dialogos));
-    numeros.numero_lote = lote;
-    await onNumeros({ numero_lote: lote });
+    return await terminar(guia);
 
-    passo = "enviar_lote";
-    const protocolo = await comTempoMaximo(passo, cfg.passoTimeoutMs, () => enviarLote(telaLote, lote, cfg, dialogos));
-    numeros.numero_protocolo = protocolo;
-    await onNumeros({ numero_protocolo: protocolo });
+    /** Lote (se ainda não há), envio (se não há protocolo), recibo e anexo. */
+    async function terminar(guiaN: string): Promise<ResultadoGeap> {
+      let lote = numeros.numero_lote;
+      let telaLote: TelaAberta | null = null;
+      if (!lote) {
+        passo = "gerar_lote";
+        const r = await comTempoMaximo(passo, cfg.passoTimeoutMs, () => gerarLote(tiss!, guiaN, cfg, dialogos));
+        lote = r.lote;
+        telaLote = r.tela;
+        numeros.numero_lote = lote;
+        await onNumeros({ numero_lote: lote });
+      }
+      let protocolo = numeros.numero_protocolo;
+      if (!protocolo) {
+        passo = "enviar_lote";
+        const loteN = lote;
+        protocolo = await comTempoMaximo(passo, cfg.passoTimeoutMs, async () => {
+          const t = telaLote ?? (await abrirTela(tiss!, cfg, "enviar_lote", TELA.lote));
+          return enviarLote(t, loteN, cfg, dialogos);
+        });
+        numeros.numero_protocolo = protocolo;
+        await onNumeros({ numero_protocolo: protocolo });
+      }
 
-    passo = "recibo";
-    const referencia = await comTempoMaximo(passo, cfg.passoTimeoutMs, () => conferirRecibo(tiss!, protocolo, cfg));
+      passo = "recibo";
+      const protocoloN = protocolo;
+      const referencia = await comTempoMaximo(passo, cfg.passoTimeoutMs, () => conferirRecibo(tiss!, protocoloN, cfg));
 
-    passo = "anexo";
-    if (!input.anexo_local_path) throw new ErroGeap("anexo", "O servidor não entregou a foto da guia para anexar.");
-    await comTempoMaximo(passo, cfg.passoTimeoutMs, () =>
-      enviarAnexo(tiss!, { referencia, protocolo, numeroGuia: guia, arquivo: input.anexo_local_path! }, cfg, dialogos)
-    );
+      passo = "anexo";
+      if (!input.anexo_local_path) throw new ErroGeap("anexo", "O servidor não entregou a foto da guia para anexar.");
+      await comTempoMaximo(passo, cfg.passoTimeoutMs, () =>
+        enviarAnexo(tiss!, { referencia, protocolo: protocoloN, numeroGuia: guiaN, arquivo: input.anexo_local_path! }, cfg, dialogos)
+      );
 
-    console.log(`[geap ${jobId}] concluída`);
-    return {
-      status: "concluida",
-      numero_guia_prestador: guia,
-      numero_lote: lote,
-      numero_protocolo: protocolo,
-      recibo_aceito: true,
-      anexo_enviado: true,
-      concluido_em: agoraIsoBrasilia(),
-    };
+      console.log(`[geap ${jobId}] concluída`);
+      return {
+        status: "concluida",
+        numero_guia_prestador: guiaN,
+        numero_lote: lote,
+        numero_protocolo: protocoloN,
+        recibo_aceito: true,
+        anexo_enviado: true,
+        concluido_em: agoraIsoBrasilia(),
+      };
+    }
   } catch (e) {
     const ps = e instanceof ErroGeap ? e.passo : passo;
     const mensagem = e instanceof ErroGeap ? e.message : `Erro inesperado no passo "${passo}": ${(e as Error)?.message ?? e}`;

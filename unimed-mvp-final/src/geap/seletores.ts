@@ -94,6 +94,16 @@ export const BARRA = {
   executar: /\bExecutar\b/i,
 };
 
+/** Aba "Pesquisa Guia" da Guia de SP/SADT (vista no ensaio só de olhar, 03/12/2026). */
+export const PESQUISA_GUIA = {
+  aba: "#__tab_TabContainerGuia_TPPesquisaGuia",
+  inicioEmissao: "#TabContainerGuia_TPPesquisaGuia_IdsentificacaoGuiaUC1_txtInicioEmissao_txtData",
+  fimEmissao: "#TabContainerGuia_TPPesquisaGuia_IdsentificacaoGuiaUC1_txtFimEmissao_txtData",
+  situacao: "#TabContainerGuia_TPPesquisaGuia_IdsentificacaoGuiaUC1_ddlSituacao",
+  /** Valores do filtro "Situação" (não existe "todas"), na ordem da retomada. */
+  situacoes: ["EM_DIGITACAO", "DIGITACAO_CONCLUIDA", "ENVIADA"] as const,
+};
+
 export const LOTE = {
   abaNovaRemessa: /Nova\s+Remessa/i,
   abaPesquisarRemessas: /Pesquisar\s+Remessas/i,

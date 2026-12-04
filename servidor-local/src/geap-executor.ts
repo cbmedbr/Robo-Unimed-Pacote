@@ -90,7 +90,7 @@ async function encerrarComErro(id: string, passo: string, mensagem: string, nume
 export async function executarJobGeap(id: string): Promise<void> {
   const { data, error } = await supabase
     .from(TABELA)
-    .select("id, status, payload, tentativa, numero_guia_prestador, numero_lote, numero_protocolo")
+    .select("id, status, payload, tentativa, numero_guia_prestador, numero_lote, numero_protocolo, retomar")
     .eq("id", id)
     .maybeSingle();
   if (error || !data) {
@@ -108,9 +108,12 @@ export async function executarJobGeap(id: string): Promise<void> {
     return;
   }
 
-  // TRAVA ANTI-DUPLICAÇÃO: nem abre o robô.
+  // TRAVA ANTI-DUPLICAÇÃO: nem abre o robô — a não ser que a gestão tenha
+  // pedido a RETOMADA no CRM (retomar = true, 424): aí o robô segue dos números
+  // gravados e nunca cria guia nova.
+  const retomar = (job as any).retomar === true;
   const retomada = mensagemRetomada(numeros);
-  if (retomada) {
+  if (retomada && !retomar) {
     await encerrarComErro(id, "retomada", retomada, numeros);
     return;
   }
@@ -129,6 +132,8 @@ export async function executarJobGeap(id: string): Promise<void> {
       worker_id: WORKER_ID,
       erro_passo: null,
       erro_mensagem: null,
+      // A retomada vale uma vez: se parar de novo, a gestão pede outra.
+      retomar: false,
     })
     .eq("id", id)
     .eq("status", "pendente")
@@ -157,7 +162,7 @@ export async function executarJobGeap(id: string): Promise<void> {
     await fs.writeFile(arquivoAnexo, Buffer.from(await blob.arrayBuffer()));
     await fs.writeFile(
       arquivoInput,
-      JSON.stringify({ payload: job.payload, anexo_local_path: arquivoAnexo, numeros_atuais: numeros })
+      JSON.stringify({ payload: job.payload, anexo_local_path: arquivoAnexo, numeros_atuais: numeros, retomar })
     );
 
     console.log(`[geap ${id}] abrindo o robô GEAP`);

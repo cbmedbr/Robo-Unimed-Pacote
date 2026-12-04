@@ -6,6 +6,16 @@
 
 ## 04/12/2026
 
+### GEAP: retomada — o robô conclui de onde parou, sem criar guia nova
+**Arquivos:** `unimed-mvp-final/src/geap/{retomada,executar,tipos,seletores,regras.test}.ts`, `servidor-local/src/geap-executor.ts`
+
+A gestão pede a retomada no CRM (coluna `retomar`, migration 424 do CRM). O servidor só aceita job com número de
+guia quando `retomar` é verdadeiro, e zera a coluna ao pegar o job. O robô acha a guia existente na "Pesquisa
+Guia" (uma situação por vez, porque o filtro não tem "todas"), finaliza se ainda estiver "Em Digitação", pula
+se já estiver "Digitação Concluída" e para sem mexer em qualquer outra situação. Depois gera o lote só se não
+houver lote, envia só se não houver protocolo, e faz recibo e anexo. Conferido só olhando no portal: a guia do
+quinto teste foi achada como "Digitação Concluída". Novo teste `situacaoDaLinha`.
+
 ### GEAP: quinto teste real — guia salva e FINALIZADA; gerar lote parou no Intercâmbio
 **Arquivos:** `unimed-mvp-final/src/geap/{faturamento,seletores,tabelas}.ts`
 

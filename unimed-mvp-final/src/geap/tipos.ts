@@ -50,6 +50,11 @@ export interface InputGeap {
   anexo_local_path: string | null;
   /** Números que o job JÁ tinha no banco (trava anti-duplicação). */
   numeros_atuais?: Partial<NumerosGeap>;
+  /**
+   * Retomada pedida pela gestão no CRM: segue dos números já gravados e NUNCA
+   * cria guia nova. Sem isto, job com número de guia é recusado ("retomada").
+   */
+  retomar?: boolean;
 }
 
 export type PassoGeap =

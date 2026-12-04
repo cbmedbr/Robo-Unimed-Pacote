@@ -159,3 +159,12 @@ test("página de erro do servidor do portal vira mensagem curta", async () => {
   assert.equal(resumirErroServidor(pagina), 'Erro do servidor do portal: "Input string was not in a correct format." (em ContratadoExecutanteUC).');
   assert.equal(resumirErroServidor("Guia 1 gerada com sucesso."), "");
 });
+
+test("retomada: situação da guia pela linha da pesquisa", async () => {
+  const { situacaoDaLinha } = await import("./retomada");
+  assert.equal(situacaoDaLinha("1234567 PACIENTE X 000 SP/SADT Em Digitação 03/12/2026").situacao, "em_digitacao");
+  assert.equal(situacaoDaLinha("1234567 PACIENTE X 000 SP/SADT Digitação Concluída 03/12/2026").situacao, "digitacao_concluida");
+  const outra = situacaoDaLinha("1234567 PACIENTE X SP/SADT Enviada 03/12/2026");
+  assert.equal(outra.situacao, "outra");
+  assert.equal(outra.texto, "ENVIADA");
+});
