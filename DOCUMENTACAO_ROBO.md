@@ -888,6 +888,9 @@ mensagem em português simples, números parciais preservados.
   Executar/pesquisar, 7 Finalizar). Campo `disabled` (ex.: 29) não é enviado. Quarto teste real: Finalizar quebrou
   no servidor do portal (`ContratadoExecutanteUC.GetBind`, Convert.ToInt32) com a guia já salva. Antes do
   Finalizar o robô confere os numéricos do Executante; a página "Server Error" vira mensagem curta.
+- **Enviar lote (sexto teste real):** aba Pesquisar Remessas, filtro "Nº Lote"
+  (`#TabContainerRemessa_PesquisaRemessa_txtNumeroLote`), situação padrão "1 - Liberado para Emissão". O "Executar"
+  recarrega o quadro inteiro: o robô espera a linha do lote com o botão "Enviar" aparecer antes de clicar.
 - **Pesquisa Guia (só leitura):** aba `__tab_TabContainerGuia_TPPesquisaGuia`, emissão de/até
   (`..._txtInicioEmissao_txtData`, `..._txtFimEmissao_txtData`), "Executar" da barra lista; o número da guia é um
   link que abre a guia. O filtro "Situação" (`..._ddlSituacao`) vem em "Em Digitação" e não tem "todas": a retomada

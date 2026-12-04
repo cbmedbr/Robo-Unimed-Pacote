@@ -6,6 +6,15 @@
 
 ## 04/12/2026
 
+### GEAP: sexto teste real (retomada) — lote gerado; enviar_lote leu a tabela cedo demais
+**Arquivos:** `unimed-mvp-final/src/geap/{faturamento,seletores}.ts`
+
+A retomada achou a guia ("Digitação Concluída"), pulou o Finalizar e gerou o lote. No envio, o "Executar" da
+aba Pesquisar Remessas recarrega o quadro inteiro e a tabela foi lida no meio do carregamento (página vazia):
+"O lote não apareceu como Liberado para Emissão". Agora o robô preenche o "Nº Lote" da pesquisa, confere que
+achou o "Executar" e espera a linha do lote aparecer (até o tempo de navegação). Conferido só olhando no
+portal: lote achado "Liberado para Emissão" com o botão Enviar, sem clicar.
+
 ### GEAP: retomada — o robô conclui de onde parou, sem criar guia nova
 **Arquivos:** `unimed-mvp-final/src/geap/{retomada,executar,tipos,seletores,regras.test}.ts`, `servidor-local/src/geap-executor.ts`
 

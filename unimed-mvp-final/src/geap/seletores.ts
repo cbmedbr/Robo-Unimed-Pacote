@@ -115,6 +115,7 @@ export const LOTE = {
   colSituacao: /Situa/i,
   situacaoLiberado: /Liberado\s+para\s+Emiss/i,
   botaoEnviar: /^\s*Enviar\s*$/i,
+  pesquisaNumeroLote: "#TabContainerRemessa_PesquisaRemessa_txtNumeroLote",
 };
 
 export const RECIBO = {

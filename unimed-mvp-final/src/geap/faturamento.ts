@@ -6,7 +6,7 @@ import { escolherReferenciaMaisRecente, extrairNumeroLote, extrairProtocolo, nor
 import { ANEXO, Alvo, BARRA, LOTE, RECIBO, TELA } from "./seletores";
 import {
   Dialogos, Tela, TelaAberta, abrirTela, campoPorRotulo, paginaDe, clicarIcone, esperarPostback, esperarTexto, irAoTopo,
-  preencherCampo, selecionarPorTexto,
+  preencherCampo, selecionarPorTexto, telaViva,
 } from "./portal";
 import { marcarNaTabela } from "./tabelas";
 
@@ -87,23 +87,35 @@ async function conferirSoUmaMarcada(page: Tela, numeroGuia: string): Promise<voi
 /** Passo "enviar_lote": envia o lote e lê o protocolo do alerta. */
 export async function enviarLote(tela: TelaAberta, numeroLote: string, config: ConfigGeap, dialogos: Dialogos): Promise<string> {
   const PASSO: PassoGeap = "enviar_lote";
-  const page = tela.form;
-  await clicarAba(page, LOTE.abaPesquisarRemessas, config);
-  await irAoTopo(page);
-  await clicarIcone(tela.barra, BARRA.executar, config);
-  await esperarPostback(page, config);
-
-  const achou = await marcarNaTabela(
-    page,
-    {
-      exige: [LOTE.colNumeroLote],
-      ondeColuna: { coluna: LOTE.colNumeroLote, igual: numeroLote },
-      linhaContem: LOTE.situacaoLiberado,
-      elemento: "acao",
-      textoAcao: LOTE.botaoEnviar,
-    },
-    "enviar-lote"
-  );
+  await clicarAba(tela.form, LOTE.abaPesquisarRemessas, config);
+  // Filtra pelo número do lote (a situação já vem em "Liberado para Emissão").
+  await telaViva(tela.form).locator(LOTE.pesquisaNumeroLote).fill(numeroLote).catch(() => {});
+  await irAoTopo(telaViva(tela.form));
+  if (!(await clicarIcone(tela.barra, BARRA.executar, config))) {
+    throw new ErroGeap(PASSO, 'Não achei o "Executar" para pesquisar o lote.');
+  }
+  // 6º teste real (04/12/2026): o Executar recarrega o quadro inteiro e a tabela
+  // era lida no meio do carregamento (página vazia). Espera a linha aparecer.
+  let page: Tela = telaViva(tela.form);
+  let achou: string | null = null;
+  const limiteBusca = Date.now() + config.navegacaoTimeoutMs;
+  while (Date.now() < limiteBusca) {
+    page = telaViva(tela.form);
+    await esperarPostback(page, config);
+    achou = await marcarNaTabela(
+      page,
+      {
+        exige: [LOTE.colNumeroLote],
+        ondeColuna: { coluna: LOTE.colNumeroLote, igual: numeroLote },
+        linhaContem: LOTE.situacaoLiberado,
+        elemento: "acao",
+        textoAcao: LOTE.botaoEnviar,
+      },
+      "enviar-lote"
+    ).catch(() => null);
+    if (achou) break;
+    await page.waitForTimeout(1000).catch(() => {});
+  }
   if (!achou) throw new ErroGeap(PASSO, `O lote ${numeroLote} não apareceu como "Liberado para Emissão" com o botão Enviar.`);
 
   dialogos.limpar();
