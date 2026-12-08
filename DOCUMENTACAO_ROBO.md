@@ -802,6 +802,10 @@ Rodar `configurar-geap.bat` na pasta do robô e digitar a senha do portal GEAP (
 `GEAP_SENHA="..."` nos dois `.env` (aspas por causa do "#"; UTF-8 sem BOM). Depois, fechar a janela preta e
 abrir o `iniciar.bat`. O código de acesso (20055633) é fixo no robô. A senha nunca vai para o GitHub.
 
+A atualização (`git pull`) nunca mexe no `.env`. Por isso o `iniciar-servidor.bat`, a cada início, acrescenta
+`GEAP_SENHA=""` (com um comentário acima) em cada `.env` que ainda não tem a linha: basta abrir o arquivo e pôr a
+senha entre as aspas. Linha já existente não é tocada.
+
 ### 11.2 Travas
 
 - **Anti-duplicação:** job que já tem `numero_guia_prestador` NÃO abre o robô: erro passo `retomada`,
