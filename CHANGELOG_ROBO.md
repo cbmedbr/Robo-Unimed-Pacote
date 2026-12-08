@@ -6,6 +6,10 @@
 
 ## 08/12/2026
 
+### Campo GEAP_SENHA pronto nos .env
+**Arquivos:** `iniciar-servidor.bat`, `DOCUMENTACAO_ROBO.md`
+- O `git pull` não mexe no `.env`, então os PCs antigos não tinham a linha da GEAP. Agora o início do servidor acrescenta `GEAP_SENHA=""` em `servidor-local\.env` e `unimed-mvp-final\.env` quando falta (nunca sobrescreve). A senha continua fora do GitHub.
+
 ### GEAP liberado para todos os PCs (merge da branch `feat/robo-geap-execucao`)
 **Arquivos:** `configurar-geap.bat`, `configurar-geap.ps1` (novos), `DOCUMENTACAO_ROBO.md`
 

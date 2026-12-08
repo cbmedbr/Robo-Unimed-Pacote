@@ -61,6 +61,21 @@ if not exist "%RAIZ%servidor-local\.env" (
     goto :erro
 )
 
+rem Campo da senha GEAP pronto nos dois .env: a atualizacao (git pull) nunca
+rem mexe no .env, entao, se a linha GEAP_SENHA nao existe, acrescenta
+rem GEAP_SENHA="" para so completar com a senha. A senha nunca vem do GitHub
+rem (o repositorio e publico). Se a linha ja existe, nao mexe.
+for %%F in ("%RAIZ%servidor-local\.env" "%RAIZ%unimed-mvp-final\.env") do (
+    if exist %%F (
+        findstr /r /b /c:"GEAP_SENHA *=" %%F >nul 2>&1 || (
+            >>%%F echo.
+            >>%%F echo # Senha do portal GEAP: coloque entre as aspas. Ou rode configurar-geap.bat
+            >>%%F echo GEAP_SENHA=""
+            echo Campo GEAP_SENHA criado em %%F - complete com a senha da GEAP.
+        )
+    )
+)
+
 rem ---------------------------------------------------------------------
 rem Troca de senha obrigatoria
 rem
