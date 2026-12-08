@@ -29,6 +29,11 @@ function lerArquivo(caminho: string): string {
 }
 
 export function verificarVersaoSenha(): void {
+  // PC que só roda o robô GEAP não tem a senha da Unimed: não há o que checar.
+  if (process.env.SOMENTE_GEAP === "true") {
+    console.log("[inicio] SOMENTE_GEAP=true: checagem da versão da senha da Unimed pulada neste PC.");
+    return;
+  }
   const esperada = lerArquivo(path.join(RAIZ, "SENHA_VERSAO.txt"));
 
   // Sem o arquivo de controle não há o que verificar (ex: servidor rodando

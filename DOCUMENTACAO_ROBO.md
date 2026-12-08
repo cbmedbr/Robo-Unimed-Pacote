@@ -766,3 +766,187 @@ Robô **Python + Playwright** em `robo-casacaresc/`, disparado pelo mesmo servid
 - **Continua em análise:** limpa `erro_codigo`/`erro_mensagem` velhos do job (recado de checagem que falhou).
 - **Retorno do botão manual:** `POST /verificar/:jobId` devolve `situacao` (APROVADO, NEGADA, EM_ANALISE,
   NAO_ENCONTRADA, ERRO, SEM_SENHA) e `situacao_texto`, para o CRM dizer o resultado.
+
+## 11. Robô GEAP — execução de guias SP/SADT (03/12/2026, em teste)
+
+Executa no portal da GEAP (geap.topsaude.com.br) a guia SP/SADT que o CRM já conferiu: digita a guia com
+uma linha por sessão, salva, finaliza, gera e envia o lote, confere o recibo e anexa a foto da guia.
+**Ainda não testado contra o portal de verdade:** os seletores da primeira versão são pelo rótulo
+impresso e são ajustados no modo ensaio (abaixo).
+
+### 11.1 Contrato com o CRM
+
+- O CRM cria linhas em `geap_execucao_jobs` (`status = 'pendente'`) e chama `POST /geap/executar` com
+  `{"jobIds": ["uuid", ...]}`. Resposta imediata `202 {aceitos, recusados, fila}`; só jobs `pendente` entram.
+- Colunas que o robô LÊ: `id, status, payload (jsonb), tentativa, numero_guia_prestador, numero_lote,
+  numero_protocolo`.
+- Colunas que o robô GRAVA — só estas, pela seção 5 do contrato do CRM (`docs/robo-geap-contrato.md`):
+  `status, worker_id, pego_em, iniciado_em, concluido_em, duracao_ms, resultado, numero_guia_prestador,
+  numero_lote, numero_protocolo, recibo_aceito, anexo_enviado, erro_passo, erro_mensagem`. Os nomes do erro
+  são `erro_passo` e `erro_mensagem` (até 03/12 o servidor mandava `passo_erro`/`mensagem_erro`, que não
+  existem: o banco recusava o UPDATE de pegar o job e ele nunca rodava).
+- Status que o servidor grava: `executando` (ao pegar; `worker_id` = PC-pid, `pego_em`/`iniciado_em`),
+  `concluida` ou `erro`. `tentativa` NÃO é gravada pelo robô: o gatilho do CRM soma 1 quando o status vira
+  `executando`.
+- Payload: `guia` (campos 4, 5, 8, 10, 13, 15–18, 22, 25, 27, 28), `procedimento` (`tipo` tipico/aba/neuro,
+  `codigo`, `descricao`, `valor_unitario`), `datas_execucao` (dd/mm/aaaa, na ordem) e `anexo_guia`
+  (`storage_bucket`, `storage_path`, `nome_arquivo`). Exemplo fictício: `unimed-mvp-final/ensaio/payload.exemplo.json`.
+- Resultado de sucesso: `{status: "concluida", numero_guia_prestador, numero_lote, numero_protocolo,
+  recibo_aceito: true, anexo_enviado: true, concluido_em (ISO -03:00)}`. Erro: `{status: "erro", passo,
+  mensagem, numero_guia_prestador, numero_lote, numero_protocolo}` + `screenshot_path`/`html_path` do dump.
+  `passo` ∈ `retomada | login | criar_guia | salvar_guia | finalizar_guia | gerar_lote | enviar_lote | recibo | anexo`.
+
+### 11.1b Ligar a GEAP num computador (08/12/2026)
+
+Rodar `configurar-geap.bat` na pasta do robô e digitar a senha do portal GEAP (duas vezes). Ele grava
+`GEAP_SENHA="..."` nos dois `.env` (aspas por causa do "#"; UTF-8 sem BOM). Depois, fechar a janela preta e
+abrir o `iniciar.bat`. O código de acesso (20055633) é fixo no robô. A senha nunca vai para o GitHub.
+
+### 11.2 Travas
+
+- **Anti-duplicação:** job que já tem `numero_guia_prestador` NÃO abre o robô: erro passo `retomada`,
+  "Guia já criada no portal (número X). Precisa conferência manual antes de reprocessar." (servidor e robô
+  checam). O auto-reset de jobs travados do `index.ts` **não** mexe nesta tabela: voltar um job GEAP para
+  `pendente` sozinho poderia criar guia duplicada.
+- **Retomada (04/12/2026):** a gestão clica em "Retomar no robô" no CRM (RPC `geap_retomar_execucao`, migration
+  424 do CRM): o job volta para `pendente` com `retomar = true`. Só com `retomar` o servidor deixa passar job que
+  já tem número de guia; ao pegar o job grava `retomar = false` e manda `retomar: true` no input do robô. O robô
+  (`retomada.ts`) **nunca cria guia nova**: se ainda não há lote, acha a guia pela "Pesquisa Guia" e lê a
+  situação. "Em Digitação": abre e finaliza. "Digitação Concluída": segue. Outra situação (Enviada etc.): para
+  sem mexer, erro passo `retomada`. Depois segue dos números gravados: gera lote só se não há lote, envia só se
+  não há protocolo, e faz recibo e anexo.
+- **Números na hora:** o robô imprime `@@GEAP_NUMEROS {...}` assim que lê cada número (guia logo depois de
+  salvar, lote logo depois de gerar, protocolo logo depois de enviar); o servidor grava na mesma hora.
+  Número já gravado nunca é apagado nem trocado (`numerosParaGravar`).
+- **Foto antes do portal:** o servidor baixa `anexo_guia` do Storage antes de abrir o robô; sem foto, erro
+  `anexo` sem tocar no portal. Arquivo temporário em `%TEMP%\geap-jobs\<job>.<ext>`, apagado no fim (também no erro).
+- **Um job por vez:** fila própria em `geap-executor.ts`; o job só é pego com `UPDATE ... WHERE status='pendente'`.
+- **Lote:** só a guia do job é marcada; se houver outra marcada, para (`gerar_lote`).
+- **Carteirinha:** o nome que o portal mostra no campo 10 tem que bater com `guia.nome_beneficiario` (sem
+  acento, caixa e espaços extras), senão para: "Carteirinha não confere com o nome do paciente".
+- **Antes de salvar:** linhas de execução = número de datas e 65 Total Geral = datas × valor unitário.
+- **Diálogos do navegador:** `alert` é aceito e guardado (o protocolo vem num alert); `confirm` é recusado,
+  exceto no clique da ação do passo (salvar, finalizar, gerar, enviar, processar).
+- **Sem dado de paciente no console:** o servidor só repassa as linhas `[geap <job>] ...`; stderr do robô
+  não vai para o console.
+
+### 11.3 Passo a passo no portal (`unimed-mvp-final/src/geap/`)
+
+1. `login` (`login.ts`): portalprestador → login.geap.com.br, código 20055633 + `GEAP_SENHA`, fecha até 2
+   avisos, card "Portal TISS" abre aba nova (geap.topsaude.com.br) — o robô segue nela.
+2. `criar_guia` (`guia.ts`): TISS > Digitação TISS > Guia de SP/SADT > Nova Guia > Criar Guia. Campos 4, 5, 8
+   (confere o 10), 13 = 20055633, 15, 16 = "06 - CRM...", 17, 18 = opção que termina com a UF, 19 = 225125
+   (precisa aparecer "Médico clínico"), 21 = "1 - Eletiva", 22, 24 = "22 - ...", 25, 26 (só aba/neuro digita),
+   27, 28, 29 = 20055633, 31 = CNES 9378715 (apaga o 9999999), 32 = "03 - Outras Terapias", 33 = "9 - Não
+   Acidentes", 91 = "01 - Ambulatorial". Execução: uma linha por data (37, 40 = "22 -", 41, 42 só aba/neuro,
+   43 = 1, 46 = 1,00, 47 = valor "66,00"); da 2ª em diante, ".: Incluir Procedimento :." de DENTRO de Dados
+   da Execução. Confere linhas e total.
+3. `salvar_guia`: disquete → "Guia N gerada com sucesso." (grava N na hora) e "(Em Digitação)".
+4. `finalizar_guia`: lápis → "Guia N finalizada com sucesso." e "(Digitação Concluída)".
+5. `gerar_lote` (`faturamento.ts`): TISS > Digitação TISS > Lote de Faturamento > Nova Remessa, Intercâmbio
+   "Não", marca só a linha com Nº Guia = N, engrenagem "Executar" → "Lote(s) L, gerado(s) com sucesso".
+6. `enviar_lote`: Pesquisar Remessas > Executar > linha Nº Lote = L e "Liberado para Emissão" > Enviar →
+   alert "... Protocolo nº.P" (lido e aceito).
+7. `recibo`: TISS > 2ª via recibo entrega, Referência mais recente pela data (`escolherReferenciaMaisRecente`),
+   procura o protocolo paginando (Próximo), rádio + Executar; exige "Recibo de Entrega de Arquivo - Aceito"
+   e "Não houve ocorrência de erros".
+8. `anexo`: TISS > Anexo Conta Medica, mesma Referência ("Lista de Nrs obtida"), NR = P ("Lista de Contas
+   obtida"), Conta = N, Tipo Anexo "AUTORIZAÇÃO PRÉVIA", Descrição "autorização", foto pelo input de arquivo
+   (sem diálogo do Windows), confere a miniatura, Processar → "Dados Salvos com sucesso" com NR e Conta.
+9. Grava o resultado de sucesso.
+
+**Recarregamento (postback):** todo campo preenchido recarrega a página (~1 s, rolagem volta ao topo). Depois
+de cada campo o robô espera (rede ociosa + sem postback ASP.NET/jQuery), **acha o campo de novo** e confere o
+valor; sumiu, preenche de novo (até 3 vezes, depois erro). Selects pelo texto da opção, nunca pelo índice.
+Campos pelo rótulo (`seletores.ts`) até o ensaio dar o `id` real (campo `css`, que tem prioridade); tabelas pelo
+título da coluna (`tabelas.ts`), nunca pela posição na tela. Tempo máximo por passo: `GEAP_PASSO_TIMEOUT_MS`
+(5 min); o job inteiro: `GEAP_TIMEOUT_MS` no servidor (30 min).
+
+**Erro:** print + HTML em `unimed-mvp-final/screenshots/geap-<job>-<passo>.{png,html}` (fora do git),
+mensagem em português simples, números parciais preservados.
+
+### 11.3.1 O que o ensaio de 03/12/2026 mostrou do portal
+
+- **Telas em iframe.** O menu do TISS abre cada tela pela função `abrirLink` do portal. Digitação TISS (Guia
+  SP/SADT, Lote de Faturamento) abre no iframe `principal2`, e a **barra azul** fica em OUTRO iframe,
+  `toolbarMvcToAsp`. 2ª via de recibo e Anexo Conta Médica são carregadas direto na página. O robô abre a tela
+  clicando no próprio link do menu pelo `data-href` (`TELA` em `seletores.ts`), sem passar o mouse no menu, e
+  preenche dentro do iframe (`abrirTela` em `portal.ts`).
+- **Ids reais da guia** (ASP.NET WebForms) em `GUIA` de `seletores.ts`. Linhas de execução pelo id com o
+  número da linha: `#ProcedimentosRealizadosUC1_dtlProcedimentoRealizado_txtDataExame_{i}_txtData_{i}`,
+  `..._ucProcedimento_{i}_ddlTabela_{i}`, `..._txtCodigoProcedimento_{i}`, `..._txtQtdeExame_{i}`,
+  `..._txtPercRA_{i}` (46 Fator), `..._txtValorUnitario_{i}`. Incluir linha:
+  `#ProcedimentosRealizadosUC1_lnkIncluirProcedimento` (o da Solicitação é `DadosSolicitacaoUC1_...`).
+  Total: `#TotalGuiaUC1_txtTotalGeral`. Criar Guia: `#TabContainerGuia_TPNovaGuia_NovaGuiaButton`.
+- **CBO:** o "Médico clínico" aparece no campo `..._BuscaCBOS1_txtCBOSNome`, não como texto solto.
+- **Formatação do portal:** quantidade "1" vira "1,00"; a conferência compara campo numérico pelo número.
+- **Barra (iframe `toolbarMvcToAsp`)** depois de Criar Guia: Voltar, Limpar, **Salvar** (`gravar.gif`),
+  Imprimir, **Finalizar** (`finalizar.gif`); antes, só Limpar e Executar. Clique pelo `title`.
+- **Login:** o botão fica em "Entrando..." alguns segundos; o robô espera o card "Portal TISS" ou o botão voltar
+  a "Entrar" (senha recusada).
+- **Datas (primeiro teste real, 03/12/2026):** o portal recusa data depois de hoje ("Data inválida. A data não deve
+  ser superior ao dia de hoje.") e apaga o campo. O robô barra antes de abrir o navegador (`problemasDoPayload`)
+  data da autorização (4), da solicitação (22) ou de sessão no futuro, com a instrução de conferir a foto.
+- **Senha (5):** o portal recusa senha cancelada com o aviso "Senha cancelada." — não há o que o robô faça; a guia
+  precisa ser conferida no portal/CRM.
+- **Avisos do portal:** campo recusado com `alert()` sai na mensagem de erro como `O portal avisou: "..."`.
+- **Barra = envio do formulário:** `AcaoToolBar(n)` grava `hidAcao` e envia o `form01` inteiro (3 Salvar, 5
+  Executar/pesquisar, 7 Finalizar). Campo `disabled` (ex.: 29) não é enviado. Quarto teste real: Finalizar quebrou
+  no servidor do portal (`ContratadoExecutanteUC.GetBind`, Convert.ToInt32) com a guia já salva. Antes do
+  Finalizar o robô confere os numéricos do Executante; a página "Server Error" vira mensagem curta.
+- **Enviar lote (sexto teste real):** aba Pesquisar Remessas, filtro "Nº Lote"
+  (`#TabContainerRemessa_PesquisaRemessa_txtNumeroLote`), situação padrão "1 - Liberado para Emissão". O "Executar"
+  recarrega o quadro inteiro: o robô espera a linha do lote com o botão "Enviar" aparecer antes de clicar.
+- **Recibo (sexto teste real):** 2ª via de recibo entrega: referência mais recente, pagina até achar o protocolo,
+  marca o rádio e clica em `#btnExecutar` (espera aparecer). Confere "Recibo de Entrega de Arquivo - Aceito" e
+  "Não houve ocorrência de erros". Só leitura.
+- **Anexo (sexto teste real):** Anexo Conta Médica com ids fixos: `#dropReferencia` (a do recibo), `#dropNr`
+  (o NR é o nº do protocolo), `#dropConta` (texto = nº da guia), `#dropTipoAnexo` (AUTORIZAÇÃO PRÉVIA),
+  `#txtAnexoDesc`, `input[type=file]`, botão "Processar". O envio do arquivo é confirmado pelo cartão do Dropzone `.dz-preview.dz-success` (PDF
+  não tem miniatura e o portal renomeia o arquivo). NR e conta chegam depois do aviso "obtida": o robô
+  espera a opção aparecer.
+- **Pesquisa Guia (só leitura):** aba `__tab_TabContainerGuia_TPPesquisaGuia`, emissão de/até
+  (`..._txtInicioEmissao_txtData`, `..._txtFimEmissao_txtData`), "Executar" da barra lista; o número da guia é um
+  link que abre a guia. O filtro "Situação" (`..._ddlSituacao`) vem em "Em Digitação" e não tem "todas": a retomada
+  pesquisa `EM_DIGITACAO`, depois `DIGITACAO_CONCLUIDA`, depois `ENVIADA`, e procura o ícone "Executar" de novo
+  a cada volta (o postback redesenha a barra).
+- **tsx x navegador (terceiro teste real):** o servidor roda o robô com tsx (esbuild), que injeta `__name(...)` nas
+  funções nomeadas; dentro do navegador isso não existe e o `evaluate()` quebrava. `executar.ts` define um
+  `__name` neutro por `context.addInitScript`. O ensaio roda com o mesmo tsx do servidor para não divergir.
+- **Barra (segundo teste real):** ícones achados pelo `title` (`\bSalvar\b`, `\bFinalizar\b`, `\bExecutar\b`) no
+  iframe `toolbarMvcToAsp`, procurado de novo pelo nome se o portal o trocar (`procurarIcone`); o ensaio confere
+  que Salvar e Finalizar seriam achados, sem clicar. Sem "gerada/finalizada com sucesso", o texto do painel de
+  inconsistências (`#MensagemUC1_pnlMsgs`, `lerInconsistencias`) e o último aviso do portal vão na mensagem.
+- **Ainda não visto no portal:** as telas dos passos 3 a 8 (salvar, finalizar, lote, envio, recibo, anexo). Os
+  seletores delas seguem pelo rótulo/título da coluna e serão confirmados no primeiro teste real.
+
+### 11.4 Senha e configuração
+
+`GEAP_SENHA` no `.env` do `servidor-local` (o servidor repassa ao robô) e, para o ensaio, no `.env` do
+`unimed-mvp-final`. **Senha com `#` tem que ficar entre aspas** (`GEAP_SENHA="..."`), senão o
+dotenv corta no `#` e o portal só diz que não aceitou. O robô recusa com essa instrução quando acha `#` sem aspas
+na linha, e o servidor avisa ao subir. Vazia: o servidor sobe e os outros robôs seguem iguais; o job GEAP para em `login` com
+aviso. Opcionais: `GEAP_URL`, `GEAP_PASSO_TIMEOUT_MS`, `GEAP_ACAO_TIMEOUT_MS`, `GEAP_NAVEGACAO_TIMEOUT_MS`,
+`GEAP_POSTBACK_TIMEOUT_MS`, `GEAP_TIMEOUT_MS`.
+
+**PC de teste (só GEAP):** `VERIFICACAO_AUTOMATICA=false` (o cron de 4h das guias em análise não inicia; ele entra
+no portal da Unimed e, sem a senha real, poderia bloquear a conta) e `SOMENTE_GEAP=true` (pula a checagem da
+versão da senha da Unimed e recusa com 403 `/executar`, `/executar-sessao`, `/verificar-em-analise` e
+`/verificar/:id`). Padrões `true`/`false` = recepção sem mudança. `/health` mostra os dois.
+
+### 11.5 Modo ensaio
+
+`cd unimed-mvp-final && npm run geap:ensaio` lê `ensaio/payload.json` (fora do git; copie o exemplo), abre o
+navegador visível, faz login e preenche a guia inteira (passos 1 e 2, com todas as linhas e a conferência do
+total), tira `ensaio/ensaio-final.png` e **para antes do disquete**: nada é salvo no portal e o Supabase não é
+tocado. O HTML de cada tela (e de cada iframe) vai para `ensaio/dumps/` para mapear os seletores. Prints:
+`ensaio/ensaio-final-1-topo.png` (topo da guia) e `ensaio/ensaio-final.png` (execução e 65 - Total Geral).
+Navegador: o Chromium do Playwright; se não estiver instalado no PC, o Microsoft Edge (como o robô Casacaresc). `GEAP_ENSAIO_ESPERA_MS`
+(15 s) deixa a janela aberta no fim.
+
+### 11.6 Testes
+
+`cd unimed-mvp-final && npm run test:geap` (valor no formato do portal, descrição por tipo, referência mais
+recente, protocolo do alert, números das mensagens, nome, UF, total, trava anti-duplicação, payload) e
+`cd servidor-local && npm test` (marcador de números, nunca apagar número, trava, resultado, passo provável).
+Runner do próprio Node (`node:test`), sem dependência nova.
