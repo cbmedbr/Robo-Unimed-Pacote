@@ -796,6 +796,12 @@ impresso e são ajustados no modo ensaio (abaixo).
   mensagem, numero_guia_prestador, numero_lote, numero_protocolo}` + `screenshot_path`/`html_path` do dump.
   `passo` ∈ `retomada | login | criar_guia | salvar_guia | finalizar_guia | gerar_lote | enviar_lote | recibo | anexo`.
 
+### 11.1b Ligar a GEAP num computador (08/12/2026)
+
+Rodar `configurar-geap.bat` na pasta do robô e digitar a senha do portal GEAP (duas vezes). Ele grava
+`GEAP_SENHA="..."` nos dois `.env` (aspas por causa do "#"; UTF-8 sem BOM). Depois, fechar a janela preta e
+abrir o `iniciar.bat`. O código de acesso (20055633) é fixo no robô. A senha nunca vai para o GitHub.
+
 ### 11.2 Travas
 
 - **Anti-duplicação:** job que já tem `numero_guia_prestador` NÃO abre o robô: erro passo `retomada`,

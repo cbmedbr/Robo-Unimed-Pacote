@@ -4,6 +4,17 @@
 
 ---
 
+## 08/12/2026
+
+### GEAP liberado para todos os PCs (merge da branch `feat/robo-geap-execucao`)
+**Arquivos:** `configurar-geap.bat`, `configurar-geap.ps1` (novos), `DOCUMENTACAO_ROBO.md`
+
+O robô GEAP já fez a execução de ponta a ponta (guia, lote, envio, recibo Aceito, anexo). O código chega em
+todos os PCs pelo git pull; só entra no portal onde a senha foi gravada com o `configurar-geap.bat` (grava
+`GEAP_SENHA` entre aspas, por causa do "#", em UTF-8 sem BOM, nos dois `.env`). Sem a senha o PC segue igual e
+o trabalho GEAP para no login com aviso. Os interruptores `VERIFICACAO_AUTOMATICA` e `SOMENTE_GEAP` vêm
+desligados por padrão: nada muda nos robôs Unimed, SC Saúde e Casacaresc da recepção.
+
 ## 04/12/2026
 
 ### GEAP: anexo em PDF parava esperando a miniatura
