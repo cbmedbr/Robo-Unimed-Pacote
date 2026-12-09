@@ -753,6 +753,9 @@ Robô **Python + Playwright** em `robo-casacaresc/`, disparado pelo mesmo servid
   Casacaresc (botão "Verificar no portal" do Acompanhamento, no CRM). Sem prazo: segue até Autorizada ou
   Negada (guia `negada`, job `negado`). Roda `robo.py --verificar lista.json` com perfil de navegador
   próprio (`perfil_verificacao/`) para não colidir com uma autorização em andamento.
+- **Checagem em segundo plano (08/12/2026):** o `--verificar` abre o navegador escondido (headless). Só
+  a autorização fica visível, porque tem conferência humana. Visível, a checagem abria no meio da tela
+  de quem usava o PC a cada 4h e, se a janela era fechada, a guia voltava `ERRO` "browser has been closed".
 - **Autorizada depois (19/11/2026):** o robô abre a guia pelo link de ver da linha (número da guia ou
   visualizar/detalhe; nunca clica em botão da linha) e lê data da autorização, validade e Qtde. Aut. com
   o mesmo `ler_recibo` da autorização. A guia vira `ativa` com: `codigo_guia` = Nº Guia Operadora,

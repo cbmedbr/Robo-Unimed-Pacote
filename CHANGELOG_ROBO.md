@@ -6,6 +6,10 @@
 
 ## 08/12/2026
 
+### Checagem da Casacaresc em segundo plano
+**Arquivos:** `robo-casacaresc/robo.py`, `DOCUMENTACAO_ROBO.md`
+- A checagem de 4 em 4 horas das guias em análise abria o navegador no meio da tela de quem usava o PC. Agora abre escondida, como a checagem da Unimed. A autorização continua visível (conferência humana).
+
 ### Campo GEAP_SENHA pronto nos .env
 **Arquivos:** `iniciar-servidor.bat`, `DOCUMENTACAO_ROBO.md`
 - O `git pull` não mexe no `.env`, então os PCs antigos não tinham a linha da GEAP. Agora o início do servidor acrescenta `GEAP_SENHA=""` em `servidor-local\.env` e `unimed-mvp-final\.env` quando falta (nunca sobrescreve). A senha continua fora do GitHub.
