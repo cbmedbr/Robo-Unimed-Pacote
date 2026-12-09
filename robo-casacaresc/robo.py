@@ -673,13 +673,13 @@ def consultar_guia(page, numero_prestador, data_solicitacao_br):
     }
 
 
-def abrir_navegador(pw, perfil=None):
+def abrir_navegador(pw, perfil=None, headless=HEADLESS):
     perfil = perfil or PERFIL
     try:
-        ctx = pw.chromium.launch_persistent_context(str(perfil), channel="msedge", headless=HEADLESS,
+        ctx = pw.chromium.launch_persistent_context(str(perfil), channel="msedge", headless=headless,
                                                     slow_mo=LENTIDAO_MS, viewport={"width": 1366, "height": 850})
     except Exception:
-        ctx = pw.chromium.launch_persistent_context(str(perfil), channel="chrome", headless=HEADLESS,
+        ctx = pw.chromium.launch_persistent_context(str(perfil), channel="chrome", headless=headless,
                                                     slow_mo=LENTIDAO_MS, viewport={"width": 1366, "height": 850})
     page = ctx.pages[0] if ctx.pages else ctx.new_page()
     page.set_default_timeout(30000)
@@ -747,9 +747,12 @@ def modo_verificar(caminho):
     with sync_playwright() as pw:
         # Perfil proprio: a checagem pode cair no meio de uma autorizacao, e dois
         # navegadores nao abrem o mesmo perfil ao mesmo tempo.
+        # Escondido: so le a Pesquisa de Guias, ninguem confere nada. Visivel,
+        # abria no meio da tela de quem usa o PC a cada 4h e, se a janela era
+        # fechada, a guia voltava ERRO "browser has been closed".
         ctx = None
         try:
-            ctx, page = abrir_navegador(pw, PASTA / "perfil_verificacao")
+            ctx, page = abrir_navegador(pw, PASTA / "perfil_verificacao", headless=True)
             fazer_login(page)
             for g in guias:
                 num = str(g.get("numero_prestador") or "")
