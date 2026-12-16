@@ -1,6 +1,7 @@
 import { Page } from "playwright";
 import { InputAutorizacao, Config } from "./types";
 import { logger } from "./utils/logger";
+import { CODIGO_ABA_NOVO } from "./utils/codigoAba";
 
 /**
  * Preenche a linha de procedimento na tabela "Procedimentos e Itens Assistenciais Solicitados".
@@ -73,6 +74,7 @@ export async function preencherProcedimento(
   const descricaoPorCodigo: Record<string, string> = {
     "50000470": "SESSAO DE PSICOTERAPIA",
     "2250005103": "TERAPIA ABA",
+    "2250005286": "TRANSTORNOS GLOBAIS",
     "2250005278": "PSICOPEDAGOGIA",
     "2250005367": "AVALIACAO NEUROPSICOLOGICA",
   };
@@ -89,6 +91,23 @@ export async function preencherProcedimento(
       { descricaoEsperada },
       "descrição esperada não apareceu — pode ter falhado ou portal usa texto diferente"
     );
+  }
+
+  // Código ABA novo (2027): para aqui se o portal não o reconhecer, em vez de só
+  // avisar no log. O SGU escreve a descrição em #DS_ITEM_1 quando aceita o código;
+  // vazia, ele não existe no cadastro. Os outros códigos são usados há anos.
+  if (input.procedimento.codigo === CODIGO_ABA_NOVO) {
+    const campoDescricao = page.locator("#DS_ITEM_1");
+    if ((await campoDescricao.count()) > 0) {
+      const descricao = (await campoDescricao.first().inputValue().catch(() => "")).trim();
+      if (!descricao) {
+        throw new Error(
+          `PROCEDIMENTO_INVALIDO: o portal da Unimed não reconheceu o código ${CODIGO_ABA_NOVO} (Terapia ABA, novo). ` +
+            "Nenhuma guia foi gerada. Confira com a Unimed se o código já está liberado para a clínica."
+        );
+      }
+      logger.info({ descricao }, "código ABA novo reconhecido pelo portal");
+    }
   }
 
   // Mensagem de duplicidade (faixa amarela) é apenas warning, não erro

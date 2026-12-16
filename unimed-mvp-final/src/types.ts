@@ -4,7 +4,7 @@
 
 export type TipoPaciente = "LOCAL" | "INTERCAMBIO";
 export type TipoProcedimento = "TIPICO" | "ATIPICO" | "PSICOPEDAGOGIA" | "AVALIACAO_NEURO";
-export type CodigoProcedimento = "50000470" | "2250005103" | "2250005278" | "2250005367";
+export type CodigoProcedimento = "50000470" | "2250005103" | "2250005286" | "2250005278" | "2250005367";
 
 /**
  * Estrutura do JSON de input que o robô recebe.

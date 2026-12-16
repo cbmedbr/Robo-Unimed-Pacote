@@ -32,6 +32,9 @@
    Formato exato: `CID F41.1 Transtorno de ansiedade generalizada`. Campo obrigatório desde
    30/09/2026 — sem ele a guia é recusada ou glosada. O texto vem pronto do CRM; o robô não o
    inventa nem o completa. Sem descrição para o código, o job **falha**.
+10. **Terapia ABA na Unimed: o código `2250005103` vale até 31/12/2026.** De 01/01/2027 em diante só se pede e só
+    se executa com `2250005286`, pela data em que se executa, mesmo para sessão feita em dezembro. Em
+    dezembro/2026 os dois valem. Guia do código antigo depois disso: o robô **para e avisa**.
 
 ---
 
@@ -128,7 +131,7 @@
 20. **Indicação de acidente:** Não acidente.
 
 ### 3.7 Procedimentos solicitados
-21. Informar o **código do procedimento** conforme o pedido médico.
+21. Informar o **código do procedimento** conforme o pedido médico. ABA: ver o invariante 10.
 22. **Quantidade de sessões: a que o CRM calcular.** Até 22/09/2026 eram sempre 5, e quem atende 2×
     por semana recebia autorização para metade das sessões que usa. Agora o CRM conta as sessões que
     exigem guia entre hoje e o fim da validade, por **(paciente, tipo de procedimento, psicólogo

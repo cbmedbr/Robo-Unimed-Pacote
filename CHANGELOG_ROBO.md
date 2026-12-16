@@ -6,6 +6,20 @@
 
 ## 16/12/2026
 
+### Unimed: código novo da Terapia ABA (2250005286) e fim do antigo em 31/12
+**Arquivos:** `unimed-mvp-final/src/utils/codigoAba.ts` (novo, + teste), `unimed-mvp-final/src/{types,validacao,procedimento}.ts`,
+`unimed-mvp-final/src/execucao/preparar_execucao.ts`, `servidor-local/src/codigoAba.ts` (novo, + teste),
+`servidor-local/src/{executor,executor-sessao,types}.ts`, os dois `package.json`, `DOCUMENTACAO_ROBO.md`, `FLUXOS_NEGOCIO.md`
+- Em dezembro de 2026 o robô pede e executa com os dois códigos. De 01/01/2027 em diante recusa o antigo
+  (`2250005103`), no pedido e na execução, com `CODIGO_ABA_ANTIGO` e a explicação para a colaboradora.
+- Na execução ele confere duas vezes: pelo código da guia no CRM, antes do portal, e pelo código na tela da guia aberta.
+- Se o portal não reconhecer o código novo, para sem gerar guia. Antes só avisava no log.
+- A guia da Unimed passa a ser gravada com o código autorizado. SC Saúde e Casacaresc não mudam.
+- **Ordem:** SQL 436 no banco → merge no CRM → merge aqui → fechar e abrir o `iniciar.bat` em cada PC. Com o robô
+  novo e sem a 436, a guia é autorizada na Unimed e não entra no CRM.
+- Testado em tela simulada, **não no portal**: falta uma guia real com o código novo e conferir no log o campo
+  `código do procedimento na guia aberta` (só aparece a partir de 01/01).
+
 ### Unimed: renovação de janeiro abre em 21/12
 **Arquivos:** `unimed-mvp-final/src/utils/ciclo.ts` (novo, + teste), `unimed-mvp-final/src/{autorizacao,finalizar}.ts`,
 `servidor-local/src/ciclo.ts` (novo, + teste), `servidor-local/src/executor.ts`, os dois `package.json`,

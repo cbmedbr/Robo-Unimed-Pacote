@@ -11,6 +11,7 @@ import os from "node:os";
 import { fileURLToPath } from "node:url";
 import { config } from "./config.js";
 import { supabase } from "./supabase.js";
+import { codigoAbaAntigoEncerrado, recusaDaExecucao } from "./codigoAba.js";
 
 const PASTA_TEMP = path.join(os.tmpdir(), "unimed-exec-jobs");
 await fs.mkdir(PASTA_TEMP, { recursive: true });
@@ -195,6 +196,23 @@ export async function executarSessaoJob(
     if (motivo) {
       console.error(`[exec-${jobId}] Token recusado antes do portal: ${motivo}`);
       await atualizarStatus(jobId, "falhou", { erro_codigo: "TOKEN_REPETIDO", erro_mensagem: String(motivo) });
+      return;
+    }
+  }
+
+  // Código ABA antigo, de 01/01/2027 em diante. O banco já recusa o job ao nascer
+  // (migration 436); isto cobre o que nasceu em 31/12 e só rodou depois da virada.
+  if (codigoAbaAntigoEncerrado()) {
+    const guiaId = dados.guia?.id ?? (
+      await supabase.from("agendamentos").select("guia_id").eq("id", dados.sessao_id).maybeSingle()
+    ).data?.guia_id;
+    const { data: guia } = guiaId
+      ? await supabase.from("guias").select("tipo_procedimento, codigo_procedimento").eq("id", guiaId).maybeSingle()
+      : { data: null };
+    const recusa = recusaDaExecucao(guia);
+    if (recusa) {
+      console.error(`[exec-${jobId}] ${recusa}`);
+      await atualizarStatus(jobId, "falhou", { erro_codigo: "CODIGO_ABA_ANTIGO", erro_mensagem: recusa });
       return;
     }
   }
