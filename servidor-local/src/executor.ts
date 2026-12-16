@@ -18,6 +18,7 @@ import type { UnimedJob, InputAutorizacaoRobo, ResultadoRobo } from "./types.js"
 import { operadoraDoJob, COMANDO_POR_OPERADORA, type Operadora } from "./operadora.js";
 import { jobParaInputScSaude, ErroPreparoScSaude } from "./scsaude-job.js";
 import { calcularCicloMensal } from "./ciclo.js";
+import { recusaDoPedido } from "./codigoAba.js";
 import {
   jobParaInputCasacaresc,
   ErroPreparoCasacaresc,
@@ -71,6 +72,7 @@ async function jobParaInputRobo(job: UnimedJob): Promise<{
   const tipoPorCodigo: Record<string, "TIPICO" | "ATIPICO" | "PSICOPEDAGOGIA" | "AVALIACAO_NEURO"> = {
     "50000470": "TIPICO",
     "2250005103": "ATIPICO",
+    "2250005286": "ATIPICO", // ABA a partir de 2027 (ver codigoAba.ts)
     "2250005278": "PSICOPEDAGOGIA",
     "2250005367": "AVALIACAO_NEURO",
   };
@@ -286,6 +288,24 @@ export async function executarJob(jobId: string): Promise<void> {
 
   if (jobErr || !job) {
     console.error(`[${jobId}] Job não encontrado:`, jobErr?.message);
+    return;
+  }
+
+  // Código ABA antigo depois de 31/12/2026 (pedido que ficou na fila): falha aqui,
+  // com o motivo. Vem antes do UPDATE porque o banco também o recusa (migration 436).
+  const recusa = recusaDoPedido(job);
+  if (recusa) {
+    console.error(`[${jobId}] ${recusa}`);
+    await supabase
+      .from("unimed_aprovacao_jobs")
+      .update({
+        status: "falhou",
+        erro_codigo: "CODIGO_ABA_ANTIGO",
+        erro_mensagem: recusa,
+        concluido_em: new Date().toISOString(),
+      })
+      .eq("id", jobId)
+      .eq("status", "pendente");
     return;
   }
 
@@ -698,6 +718,10 @@ async function atualizarJobComResultado(
         // guia nascia sem dono e a sessão de outra psicóloga podia consumi-la.
         // Exige a coluna guias.psicologo_executante_id (já em produção).
         psicologo_executante_id: job.psicologo_executante_id ?? null,
+        // Com qual código a Unimed autorizou (migration 436 do CRM): é o que
+        // decide até quando a guia ABA executa. Só Unimed — nos outros planos o
+        // job traz o código da Unimed, que não é o da guia.
+        ...(operadoraDoJob(job) === "unimed" ? { codigo_procedimento: job.procedimento_codigo } : {}),
         sessoes_autorizadas: sessoesAutorizadas,
         sessoes_executadas: 0,
         data_emissao: dataEmissao,

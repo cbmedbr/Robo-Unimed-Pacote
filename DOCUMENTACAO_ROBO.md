@@ -57,10 +57,33 @@ Antes de abrir o browser, valida:
 - `medico_solicitante`: nome ≥ 3 chars, `uf_crm` = 2 letras maiúsculas, `numero_crm` = apenas dígitos (sem mínimo)
 - `cid`: formato `/^[A-Z]\d{2}(\.\d{1,2})?$/`
 - `indicacao_clinica_formatada`: `CID <código> <descrição>` — deve começar com `"CID "`
-- `procedimento.codigo`: um de `50000470`, `2250005103`, `2250005278`, `2250005367`
+- `procedimento.codigo`: um de `50000470`, `2250005103` (só até 31/12/2026), `2250005286`, `2250005278`, `2250005367`
 - Quantidade: inteiro 1–60
 - `especialidade_pedido`: deve ser `"PSICOLOGIA"`
 - PDF: arquivo deve existir, extensão válida (.pdf/.jpg/.png/.doc/.xls), máximo 5 MB
+
+### Código da Terapia ABA na Unimed (virada de 2027)
+
+| Código | Autoriza | Executa |
+|---|---|---|
+| `2250005103` (antigo) | até 31/12/2026 | até 31/12/2026 |
+| `2250005286` (novo) | já em dezembro/2026 | já em dezembro/2026; único a partir de 01/01/2027 |
+
+Vale a **data em que se executa**, não a da sessão: sessão de dezembro executada em janeiro com guia do
+código antigo é barrada. O código do pedido vem do CRM (`procedimento_codigo`); o robô não escolhe. A regra
+está em `utils/codigoAba.ts` (robô) e `codigoAba.ts` (servidor), com espelho no CRM e no banco (migration 436).
+
+Onde o robô barra, a partir de 01/01/2027 (`erro_codigo = CODIGO_ABA_ANTIGO`):
+1. **Pedido** (`executor.ts`): job da Unimed com o código antigo falha antes de abrir o navegador.
+2. **Execução, antes do portal** (`executor-sessao.ts`): lê `guias.codigo_procedimento` da guia pedida. O banco
+   já recusa o job ao nascer (409 no `index.ts`); isto cobre o job criado em 31/12 que só rodou depois.
+3. **Execução, na tela da guia** (`preparar_execucao.ts`): lê `#CD_ITEM_1`; se o campo não existir na tela,
+   procura nos campos e no texto. É a única defesa quando o portal não tem a guia pedida e o robô abre a
+   primeira da lista. Sem achar código nenhum, segue e registra no log. **O nome do campo nesta tela ainda não
+   foi confirmado no portal real** (na de autorização é `#CD_ITEM_1`).
+
+A guia nasce com `codigo_procedimento` só na Unimed: SC Saúde e Casacaresc recebem no job o código antigo da
+Unimed e traduzem para o delas — nada muda nesses dois.
 
 ### Token repetido é recusado ANTES do portal (16/09/2026)
 
@@ -186,6 +209,8 @@ CRM (migration 306), que devolve o motivo em texto ou NULL:
 - `#NR_QTD_1` → preenche quantidade
 - Clica `#BtnAtualizar` para validar a linha
 - Aguarda descrição esperada (ex: "SESSAO DE PSICOTERAPIA")
+- Código ABA novo (`2250005286`): se `#DS_ITEM_1` continuar vazio, o portal não reconheceu o código e o robô
+  **para** com `PROCEDIMENTO_INVALIDO`, sem gerar guia. Nos outros códigos isso segue sendo só aviso no log.
 
 **A quantidade vem pronta do CRM e o robô não a recalcula.** Desde 22/09/2026 ela varia
 (5, 9, 13…) em vez de ser sempre 5: o CRM conta as sessões que exigem guia até o fim da
@@ -302,6 +327,7 @@ Mesmo `fazerLogin()` da autorização.
 Isso era só uma linha de log. A partir de 26/08/2026 o CRM deixa a colaboradora **escolher** qual guia executar, então executar outra deixou de ser detalhe: `buscarEAbrirGuia` devolve `codigoConfere: false`, `executar_sessao.ts` repassa no resultado, e o servidor grava o aviso em `unimed_execucao_jobs.erro_mensagem` mesmo quando o job dá `sucesso`. Sem isso a pessoa escolhia a guia A, o robô executava a B e nada na tela dizia.
 
 ### Etapas 4-5: Preparar execução (`execucao/preparar_execucao.ts`)
+- A partir de 01/01/2027, recusa a guia do código ABA antigo (ver "Código da Terapia ABA")
 - Lê quantidade solicitada/autorizada dos campos `QT_SOLIC_1` e `QT_AUTORIZADA_1`
 - Se `qtAutorizadas === 0` → erro `SEM_SESSOES_DISPONIVEIS`
 - Seleciona **tipo de atendimento** → "03 - Outras Terapias". Em paciente LOCAL o portal já traz o
@@ -686,6 +712,7 @@ para **calcular a quantidade**, só não entram mais no texto.
 | `login.ts` | Login no portal |
 | `validacao.ts` | Validação do input |
 | `utils/ciclo.ts` | Mês da renovação (últimos 7 dias e exceções) |
+| `utils/codigoAba.ts` | Código ABA antigo × novo da Unimed e a data de corte |
 | `types.ts` | Tipos TypeScript |
 | `verificar_status.ts` | Verificação de status de guias |
 
@@ -706,6 +733,7 @@ para **calcular a quantidade**, só não entram mais no texto.
 | `executor.ts` | Converte job → input do robô (autorização) |
 | `executor-sessao.ts` | Converte job → input do robô (execução) |
 | `ciclo.ts` | Ciclo mensal de reserva (Unimed) e do SC Saúde |
+| `codigoAba.ts` | Recusa de pedido e de execução com o código ABA antigo |
 | `verificador.ts` | Lógica do cron de verificação |
 | `types.ts` | Tipos do servidor |
 | `config.ts` | Leitura de .env |

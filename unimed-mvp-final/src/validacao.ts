@@ -2,6 +2,7 @@ import fs from "fs";
 import path from "path";
 import { InputAutorizacao, ResultadoErro } from "./types";
 import { logger } from "./utils/logger";
+import { CODIGO_ABA_ANTIGO, CODIGO_ABA_NOVO, codigoAbaAntigoEncerrado } from "./utils/codigoAba";
 
 const EXTENSOES_VALIDAS = [".pdf", ".jpg", ".jpeg", ".png", ".gif", ".doc", ".xls"];
 const TAMANHO_MAX_BYTES = 5 * 1024 * 1024; // 5 MB
@@ -92,8 +93,8 @@ export function validarInput(input: InputAutorizacao): void {
     );
   }
 
-  // Procedimento — agora 4 códigos possíveis
-  const CODIGOS_VALIDOS = ["50000470", "2250005103", "2250005278", "2250005367"];
+  // Procedimento
+  const CODIGOS_VALIDOS = ["50000470", CODIGO_ABA_ANTIGO, CODIGO_ABA_NOVO, "2250005278", "2250005367"];
   if (!CODIGOS_VALIDOS.includes(input.procedimento.codigo)) {
     throw new ErroValidacao(
       "PROCEDIMENTO_INVALIDO",
@@ -101,12 +102,19 @@ export function validarInput(input: InputAutorizacao): void {
     );
   }
 
-  // Mapeamento tipo → código esperado
-  const codigoPorTipo: Record<string, string> = {
-    TIPICO: "50000470",
-    ATIPICO: "2250005103",
-    PSICOPEDAGOGIA: "2250005278",
-    AVALIACAO_NEURO: "2250005367",
+  if (input.procedimento.codigo === CODIGO_ABA_ANTIGO && codigoAbaAntigoEncerrado()) {
+    throw new ErroValidacao(
+      "PROCEDIMENTO_INVALIDO",
+      `a Unimed não autoriza mais o código ABA antigo (${CODIGO_ABA_ANTIGO}) desde 01/01/2027. Use o novo: ${CODIGO_ABA_NOVO}`
+    );
+  }
+
+  // Mapeamento tipo → códigos aceitos
+  const codigoPorTipo: Record<string, string[]> = {
+    TIPICO: ["50000470"],
+    ATIPICO: [CODIGO_ABA_ANTIGO, CODIGO_ABA_NOVO],
+    PSICOPEDAGOGIA: ["2250005278"],
+    AVALIACAO_NEURO: ["2250005367"],
   };
   const codigoEsperado = codigoPorTipo[input.procedimento.tipo];
   if (!codigoEsperado) {
@@ -115,10 +123,10 @@ export function validarInput(input: InputAutorizacao): void {
       `tipo de procedimento desconhecido: ${input.procedimento.tipo}`
     );
   }
-  if (input.procedimento.codigo !== codigoEsperado) {
+  if (!codigoEsperado.includes(input.procedimento.codigo)) {
     throw new ErroValidacao(
       "PROCEDIMENTO_INVALIDO",
-      `tipo (${input.procedimento.tipo}) não bate com código (${input.procedimento.codigo}). Esperado: ${codigoEsperado}`
+      `tipo (${input.procedimento.tipo}) não bate com código (${input.procedimento.codigo}). Esperado: ${codigoEsperado.join(" ou ")}`
     );
   }
 

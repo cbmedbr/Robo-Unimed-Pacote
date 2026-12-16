@@ -1,5 +1,6 @@
 import { Page } from "playwright";
 import { logger } from "../utils/logger";
+import { CODIGO_ABA_ANTIGO, CODIGO_ABA_NOVO, codigoAbaAntigoEncerrado, codigoAbaNaTela } from "../utils/codigoAba";
 import { RoboError } from "./tipos";
 
 /**
@@ -91,10 +92,44 @@ async function selecionarTipoAtendimento(page: Page): Promise<void> {
 }
 
 /**
+ * De 01/01/2027 em diante, recusa a guia aberta se ela for do código ABA antigo.
+ *
+ * O CRM e o banco já barram a guia PEDIDA. Aqui é a guia que o portal abriu, que
+ * pode ser outra: sem achar o código pedido em "exames em aberto", o robô abre a
+ * primeira da lista. Nada foi preenchido até este ponto.
+ */
+async function recusarCodigoAbaAntigo(page: Page): Promise<void> {
+  if (!codigoAbaAntigoEncerrado()) return;
+
+  const doCampo = await page.locator("#CD_ITEM_1, input[name='CD_ITEM_1']").first()
+    .inputValue({ timeout: 2000 }).catch(() => "");
+  let naTela = codigoAbaNaTela([doCampo]);
+  if (!naTela && !doCampo) {
+    // Campo com outro nome nesta tela: procura nos campos e no texto.
+    const textos = await page.evaluate(() => [
+      ...Array.from(document.querySelectorAll("input")).map((i) => i.value),
+      document.body?.innerText ?? "",
+    ]).catch(() => [] as string[]);
+    naTela = codigoAbaNaTela(textos);
+  }
+  logger.info({ doCampo, naTela }, "código do procedimento na guia aberta");
+
+  if (naTela === "antigo") {
+    throw new RoboError(
+      "CODIGO_ABA_ANTIGO",
+      `A guia aberta no portal é do código ABA antigo (${CODIGO_ABA_ANTIGO}), que a Unimed só aceitou até 31/12/2026. ` +
+        `Nada foi executado. Use uma guia com o código novo (${CODIGO_ABA_NOVO}).`
+    );
+  }
+}
+
+/**
  * Etapas 4-5: Seleciona Tipo de atendimento e Regime de Atendimento e valida
  * sessões disponíveis.
  */
 export async function prepararExecucao(page: Page): Promise<{ qtSolicitadas: number; qtAutorizadas: number }> {
+  await recusarCodigoAbaAntigo(page);
+
   // Ler sessões disponíveis
   const qtSolicitadasStr = await page.inputValue('input[name="QT_SOLIC_1"]').catch(() => "0");
   const qtAutorizadasStr = await page.inputValue('input[name="QT_AUTORIZADA_1"]').catch(() => "0");

@@ -15,7 +15,7 @@ export interface UnimedJob {
   medico_crm_snapshot: string;
   medico_uf_snapshot: string;
   cid_snapshot: string;
-  procedimento_codigo: "50000470" | "2250005103" | "2250005278" | "2250005367";
+  procedimento_codigo: "50000470" | "2250005103" | "2250005286" | "2250005278" | "2250005367";
   /**
    * Categoria do procedimento, como o enum `categoria_atendimento_tipo` do
    * banco a nomeia. **A sessão atípica se chama `aba` aqui** — o tipo dizia
@@ -102,7 +102,7 @@ export interface InputAutorizacaoRobo {
   indicacao_clinica_formatada: string;
   procedimento: {
     tipo: "TIPICO" | "ATIPICO" | "PSICOPEDAGOGIA" | "AVALIACAO_NEURO";
-    codigo: "50000470" | "2250005103" | "2250005278" | "2250005367";
+    codigo: "50000470" | "2250005103" | "2250005286" | "2250005278" | "2250005367";
     quantidade_solicitada: number;
   };
   especialidade_pedido: string;
