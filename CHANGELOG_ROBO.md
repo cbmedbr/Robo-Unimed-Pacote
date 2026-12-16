@@ -4,6 +4,18 @@
 
 ---
 
+## 16/12/2026
+
+### Unimed: renovação de janeiro abre em 21/12
+**Arquivos:** `unimed-mvp-final/src/utils/ciclo.ts` (novo, + teste), `unimed-mvp-final/src/{autorizacao,finalizar}.ts`,
+`servidor-local/src/ciclo.ts` (novo, + teste), `servidor-local/src/executor.ts`, os dois `package.json`,
+`DOCUMENTACAO_ROBO.md`, `FLUXOS_NEGOCIO.md`
+- Pedido da gestão, só para dezembro de 2026: de 21/12 em diante a renovação da Unimed já sai como guia de janeiro,
+  com data de hoje. Sem isso, a guia pedida de 21 a 24/12 nasceria como de dezembro, emitida em 01/12 e vencendo em 07/01.
+- A regra "últimos 7 dias" estava repetida em três pontos do robô e um do servidor. Agora é uma função em cada pacote.
+- SC Saúde, Casacaresc, GEAP e primeira guia não mudam. A sequência de passos no portal é a mesma.
+- **Cada PC precisa fechar e abrir o robô pelo `iniciar.bat` antes de 21/12.** Andar junto com o PR do CRM.
+
 ## 08/12/2026
 
 ### Checagem da Casacaresc em segundo plano

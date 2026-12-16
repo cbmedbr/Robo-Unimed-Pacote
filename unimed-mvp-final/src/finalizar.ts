@@ -4,6 +4,7 @@ import { logger } from "./utils/logger";
 import { capturarScreenshot } from "./utils/screenshot";
 import { preencherMedicoSolicitante } from "./medico";
 import { lerIndicacaoClinica, preencherIndicacaoClinica } from "./indicacao_clinica";
+import { renovacaoEhDoMesSeguinte } from "./utils/ciclo";
 
 /** Seletores do campo "Nome do profissional solicitante", na ordem em que o SGU já apareceu. */
 const SELETORES_SOLICITANTE = [
@@ -643,11 +644,9 @@ async function garantirProfissionalExecutante(page: Page, config: Config, input:
   logger.info({ nomeBusca }, "garantindo profissional executante");
 
   // "Data do Atendimento" — só preenche em autorização retroativa (dia 1).
-  // Primeira guia e últimos 7 dias usam data de hoje, que já vem preenchida.
+  // Primeira guia e renovação do mês seguinte usam data de hoje, que já vem preenchida.
   const hoje = new Date();
-  const ultimoDiaMes = new Date(hoje.getFullYear(), hoje.getMonth() + 1, 0).getDate();
-  const diasAteFimMes = ultimoDiaMes - hoje.getDate();
-  const ehRetroativo = !input.is_primeira_guia && diasAteFimMes >= 7;
+  const ehRetroativo = !input.is_primeira_guia && !renovacaoEhDoMesSeguinte(hoje);
 
   if (ehRetroativo) {
     const dataAtend = new Date(hoje.getFullYear(), hoje.getMonth(), 1);
