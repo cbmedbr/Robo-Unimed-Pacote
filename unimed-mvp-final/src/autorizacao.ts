@@ -9,6 +9,7 @@ import { preencherProcedimento } from "./procedimento";
 import { anexarPedidoMedico } from "./anexo";
 import { finalizarGuia } from "./finalizar";
 import { preencherIndicacaoClinica } from "./indicacao_clinica";
+import { diasAteFimDoMes, renovacaoEhDoMesSeguinte } from "./utils/ciclo";
 
 /**
  * Orquestrador do fluxo completo de autorização.
@@ -100,9 +101,7 @@ export async function executarAutorizacao(
 
     // Calcula mes_utilizacao e data_emissao_sgu
     const hojeCalc = new Date();
-    const ultimoDia = new Date(hojeCalc.getFullYear(), hojeCalc.getMonth() + 1, 0).getDate();
-    const diasRestantes = ultimoDia - hojeCalc.getDate();
-    const ehProximoMes = diasRestantes < 7;
+    const ehProximoMes = renovacaoEhDoMesSeguinte(hojeCalc);
 
     let mesUtil: Date;
     let dataEmissaoSgu: Date;
@@ -228,21 +227,20 @@ async function preencherCamposBasicos(
   // Renovação:
   //   se estamos ATÉ 7 dias antes do fim do mês → data = dia 1 do mês atual
   //   se estamos nos ÚLTIMOS 7 dias do mês → data = hoje (guia é do mês seguinte)
+  //   (exceções de data, como 21/12/2026, em utils/ciclo.ts)
   const hoje = new Date();
-  const ultimoDiaMes = new Date(hoje.getFullYear(), hoje.getMonth() + 1, 0).getDate();
-  const diasAteFimMes = ultimoDiaMes - hoje.getDate();
-  const nosUltimos7Dias = diasAteFimMes < 7;
+  const diasAteFimMes = diasAteFimDoMes(hoje);
 
   let dataParaSGU: Date;
   if (input.is_primeira_guia) {
     dataParaSGU = hoje;
     logger.info("primeira guia — data fica hoje (não retroativa)");
-  } else if (nosUltimos7Dias) {
+  } else if (renovacaoEhDoMesSeguinte(hoje)) {
     dataParaSGU = hoje;
-    logger.info({ diasAteFimMes }, "últimos 7 dias do mês — guia é do mês seguinte, data fica hoje");
+    logger.info({ diasAteFimMes }, "renovação já é do mês seguinte — data fica hoje");
   } else {
     dataParaSGU = new Date(hoje.getFullYear(), hoje.getMonth(), 1);
-    logger.info({ diasAteFimMes }, "mais de 7 dias até o fim do mês — data ajustada para dia 1");
+    logger.info({ diasAteFimMes }, "renovação do mês corrente — data ajustada para dia 1");
   }
 
   const dd = String(dataParaSGU.getDate()).padStart(2, "0");

@@ -131,8 +131,8 @@ CRM (migration 306), que devolve o motivo em texto ou NULL:
 - Faz polling pelo formulário grande (`text=/Dados da Guia|Dados do|Nome do Contratado/i`)
 
 ### Etapa 5: Campos básicos do formulário (`autorizacao.ts` → `preencherCamposBasicos`)
-- `#DT_EMISSAO_GUIA` → hoje (dd/MM/yyyy) + Tab
-- `#DT_SOLICITACAO` → hoje com hora (`dd/MM/yyyy 00:00`) + Tab
+- `#DT_EMISSAO_GUIA` → data do ciclo (ver abaixo, dd/MM/yyyy) + Tab
+- `#DT_SOLICITACAO` → a mesma data com hora (`dd/MM/yyyy 00:00`) + Tab
 - `select[name="FG_ATENDIMENTO_RN"]` → valor `"N"` (Não)
 - Celular: **não preenche** (evita erro de validação de máscara)
 - Email `#ds_email`: preenche apenas se for email real (sem placeholders)
@@ -146,6 +146,14 @@ CRM (migration 306), que devolve o motivo em texto ou NULL:
 - `select[name="DM_TP_ATEND_SADT"]` → valor `"03"` (Outras Terapias)
 - `#DS_INDIC_CLINICA` → texto da indicação clínica (montado no servidor, `executor.ts`; campo tem
   `maxlength="500"`), via `indicacao_clinica.ts`
+
+> **Ciclo mensal (`utils/ciclo.ts`).** Primeira guia: data de hoje. Renovação: nos últimos 7 dias do
+> mês a guia já é do mês seguinte e a data é hoje; antes disso é do mês corrente e a data vai para o
+> dia 1º. **Exceção: em dezembro de 2026 o mês seguinte abre no dia 21** (Natal e Ano-novo), só na
+> Unimed. A mesma função decide a data no SGU, o `mes_utilizacao` e a "Data do Atendimento" da
+> finalização, porque os três precisam concordar. A regra também existe em `servidor-local/src/ciclo.ts`
+> (reserva para robô desatualizado, e cálculo do SC Saúde, que **não** antecipa) e no CRM
+> (`src/lib/sessoesParaAutorizar.js`). Mudou em um, mude nos três.
 
 > **A ordem destes dois importa.** O portal recarrega parte do formulário ao mudar o *Tipo de
 > atendimento*, então ele vem primeiro — com a ordem invertida a indicação clínica era preenchida e
@@ -677,6 +685,7 @@ para **calcular a quantidade**, só não entram mais no texto.
 | `finalizar.ts` | Finalização da guia + captura do número |
 | `login.ts` | Login no portal |
 | `validacao.ts` | Validação do input |
+| `utils/ciclo.ts` | Mês da renovação (últimos 7 dias e exceções) |
 | `types.ts` | Tipos TypeScript |
 | `verificar_status.ts` | Verificação de status de guias |
 
@@ -696,6 +705,7 @@ para **calcular a quantidade**, só não entram mais no texto.
 | `index.ts` | Servidor HTTP + cron |
 | `executor.ts` | Converte job → input do robô (autorização) |
 | `executor-sessao.ts` | Converte job → input do robô (execução) |
+| `ciclo.ts` | Ciclo mensal de reserva (Unimed) e do SC Saúde |
 | `verificador.ts` | Lógica do cron de verificação |
 | `types.ts` | Tipos do servidor |
 | `config.ts` | Leitura de .env |

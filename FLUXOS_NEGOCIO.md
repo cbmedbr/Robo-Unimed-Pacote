@@ -193,6 +193,8 @@ mantido.** Não são bugs nem dívida técnica — não "corrija" nenhum deles s
 2. **Significado de "retroativa".** Retroativo é exatamente **forçar a data para o dia 1º do mês**, na
    renovação mensal (`autorizacao.ts`, `finalizar.ts` → `ehRetroativo`). É esse o comportamento
    desejado — não existe nem é preciso existir entrada para uma data retroativa arbitrária.
+   Nos últimos 7 dias do mês a renovação já é do mês seguinte e usa a data de hoje. Em **16/12/2026**
+   a gestão autorizou uma exceção: em dezembro de 2026 isso começa no dia **21** (Natal e Ano-novo).
 3. **Quantidade de sessões.** ~~O SOP fixa 5 sessões por autorização~~ — **resolvido em 22/09/2026**:
    o CRM passou a calcular a quantidade pela frequência do paciente, e o SOP (passo 21) foi
    atualizado. O robô continua aceitando de 1 a 60 (`validacao.ts`) e **não recalcula nada** — a

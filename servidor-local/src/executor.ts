@@ -17,6 +17,7 @@ import { supabase } from "./supabase.js";
 import type { UnimedJob, InputAutorizacaoRobo, ResultadoRobo } from "./types.js";
 import { operadoraDoJob, COMANDO_POR_OPERADORA, type Operadora } from "./operadora.js";
 import { jobParaInputScSaude, ErroPreparoScSaude } from "./scsaude-job.js";
+import { calcularCicloMensal } from "./ciclo.js";
 import {
   jobParaInputCasacaresc,
   ErroPreparoCasacaresc,
@@ -230,46 +231,6 @@ async function subirProtocolo(
     // Arquivo pode não existir (execução antiga, disco limpo). Não é fatal.
     console.warn(`[${jobId}] Comprovante não anexado (${caminhoLocal}): ${e.message}`);
   }
-}
-
-/**
- * Espelho da regra de ciclo mensal do robô (`autorizacao.ts`).
- *
- * Renovação criada nos ÚLTIMOS 7 DIAS de um mês pertence ao mês SEGUINTE —
- * é a renovação antecipada da competência que vem. Fora dessa janela, a guia
- * é do mês corrente e a data de emissão vai para o dia 1º.
- *
- * Existe aqui só como rede de segurança para máquinas com o robô
- * desatualizado. A fonte da verdade continua sendo o robô, que sabe a hora
- * real em que falou com o portal.
- */
-function calcularCicloMensal(isPrimeiraGuia: boolean): {
-  dataEmissao: string;
-  mesUtilizacao: string;
-} {
-  const iso = (d: Date) =>
-    `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-
-  const hoje = new Date();
-  const ultimoDia = new Date(hoje.getFullYear(), hoje.getMonth() + 1, 0).getDate();
-  const ehProximoMes = ultimoDia - hoje.getDate() < 7;
-
-  if (isPrimeiraGuia) {
-    return {
-      dataEmissao: iso(hoje),
-      mesUtilizacao: iso(new Date(hoje.getFullYear(), hoje.getMonth(), 1)),
-    };
-  }
-
-  if (ehProximoMes) {
-    return {
-      dataEmissao: iso(hoje),
-      mesUtilizacao: iso(new Date(hoje.getFullYear(), hoje.getMonth() + 1, 1)),
-    };
-  }
-
-  const primeiroDia = new Date(hoje.getFullYear(), hoje.getMonth(), 1);
-  return { dataEmissao: iso(primeiroDia), mesUtilizacao: iso(primeiroDia) };
 }
 
 async function buscarTelefonePaciente(pacienteId: string): Promise<string> {
@@ -689,7 +650,9 @@ async function atualizarJobComResultado(
       ? { dataEmissao: resultado.data_emissao_sgu!, mesUtilizacao: resultado.mes_utilizacao! }
       : dataAutCasa
         ? { dataEmissao: dataAutCasa, mesUtilizacao: dataAutCasa.slice(0, 8) + "01" }
-        : calcularCicloMensal(ehCasacaresc ? true : (job.is_primeira_guia ?? false));
+        : calcularCicloMensal(ehCasacaresc ? true : (job.is_primeira_guia ?? false), {
+            unimed: operadoraDoJob(job) === "unimed",
+          });
 
     const dataEmissao = ciclo.dataEmissao;
     const mesUtilizacao = ciclo.mesUtilizacao;
