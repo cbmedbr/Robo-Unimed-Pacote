@@ -78,8 +78,9 @@ Onde o robô barra, a partir de 01/01/2027 (`erro_codigo = CODIGO_ABA_ANTIGO`):
 2. **Execução, antes do portal** (`executor-sessao.ts`): lê `guias.codigo_procedimento` da guia pedida. O banco
    já recusa o job ao nascer (409 no `index.ts`); isto cobre o job criado em 31/12 que só rodou depois.
 3. **Execução, na tela da guia** (`preparar_execucao.ts`): lê `#CD_ITEM_1`; se o campo não existir na tela,
-   procura nos campos e no texto. É a única defesa quando o portal não tem a guia pedida e o robô abre a
-   primeira da lista. Sem achar código nenhum, segue e registra no log. **O nome do campo nesta tela ainda não
+   procura nos campos e no texto. Desde 18/12/2026 o robô não abre mais "a primeira da lista" quando não acha a
+   guia pedida (ver Etapas 2-3), então esta conferência deixou de ser a única defesa. Sem achar código nenhum,
+   segue e registra no log. **O nome do campo nesta tela ainda não
    foi confirmado no portal real** (na de autorização é `#CD_ITEM_1`).
 
 A guia nasce com `codigo_procedimento` só na Unimed: SC Saúde e Casacaresc recebem no job o código antigo da
@@ -328,11 +329,24 @@ Mesmo `fazerLogin()` da autorização.
 3. Preenche nome do paciente em `input[name="s_nm_benef"]`
 4. Clica Filtrar
 5. Verifica contagem de exames encontrados
-6. Clica na guia pelo código (ou primeira da lista)
+6. Clica **só** na guia cujo link é exatamente o código (espera até 10s pela tabela). Sem código →
+   `GUIA_NAO_INFORMADA`; código fora da lista → `GUIA_NAO_ENCONTRADA`. Nos dois casos para antes de abrir guia
+   e antes do QR Code: nada é executado
 7. Aguarda URL conter `/sadt/execucao.do`
-8. Devolve `{ codigoConfere, codigoPedido }`
+8. Devolve `{ codigoConfere, codigoPedido }` (`codigoConfere` agora é sempre `true`; o campo fica porque
+   servidores antigos ainda o leem)
 
-**Qual guia é executada (revisado em 26/08/2026).** O código vem do CRM em `guia.codigo` e o robô clica no link que casa com ele. Se aquele código **não estiver em "exames em aberto"**, ele cai num fallback e abre a **primeira da lista** — a mais recente.
+**Qual guia é executada (revisado em 18/12/2026).** O código vem do CRM em `guia.codigo` e o robô clica no link
+cujo texto é **exatamente** esse número. Se ele não estiver em "exames em aberto", a execução **falha** com
+`GUIA_NAO_ENCONTRADA`, e a mensagem lista as guias que o portal mostra para aquele nome. Decisão do responsável em
+18/12/2026: nunca executar em outra guia do paciente.
+
+Até então havia um fallback que abria a **primeira da lista**. A sessão ia para uma guia na Unimed e era debitada
+de outra no CRM: 34 a 69 execuções por semana em out–dez/2026. Era também o que fazia as guias que nunca existiram
+na Unimed (o caso do `#NR_GUIA`, Etapa 10) parecerem funcionar. A conferência usava `isVisible`, que não espera;
+uma tabela ainda renderizando virava "não achei" e caía no fallback. Agora é `waitFor`.
+
+Histórico (26/08/2026):
 
 Isso era só uma linha de log. A partir de 26/08/2026 o CRM deixa a colaboradora **escolher** qual guia executar, então executar outra deixou de ser detalhe: `buscarEAbrirGuia` devolve `codigoConfere: false`, `executar_sessao.ts` repassa no resultado, e o servidor grava o aviso em `unimed_execucao_jobs.erro_mensagem` mesmo quando o job dá `sucesso`. Sem isso a pessoa escolhia a guia A, o robô executava a B e nada na tela dizia.
 
@@ -520,6 +534,8 @@ Layout da linha (confirmado em 21/08/2026 contra guias reais):
 |---|---|
 | `CAMPO_OBRIGATORIO_REJEITADO` | Modal ou campo obrigatório não encontrado |
 | `EXAMES_EM_ABERTO_NAO_ABRIU` | Cliquei em Exames em aberto e a tela de filtro não apareceu — em geral lentidão do portal; nada foi alterado |
+| `GUIA_NAO_ENCONTRADA` | (Execução) A guia escolhida no CRM não está em Exames em aberto para o paciente. Nada foi executado. A mensagem lista as guias que o portal mostra. Causas: guia que não existe na Unimed, vencida ou sem saldo, ou CRM com a guia errada |
+| `GUIA_NAO_INFORMADA` | (Execução) O CRM não mandou o número da guia. Nada foi executado |
 | `INDICACAO_CLINICA_AUSENTE` | Indicação clínica vazia ou campo ausente — obrigatória para "Outras Terapias" |
 | `CID_SEM_DESCRICAO` | CID do job não está na tabela `cids`, então não há descrição para montar a indicação clínica (falha no servidor, antes do robô) |
 | `PROCEDIMENTO_INVALIDO` | Código inválido |

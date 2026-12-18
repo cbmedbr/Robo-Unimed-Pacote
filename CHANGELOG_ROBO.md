@@ -6,6 +6,20 @@
 
 ## 18/12/2026
 
+### Unimed: execução não usa mais outra guia do paciente
+**Arquivos:** `unimed-mvp-final/src/execucao/buscar_e_abrir_guia.ts`, `unimed-mvp-final/src/executar_sessao.ts`,
+`DOCUMENTACAO_ROBO.md`, `FLUXOS_NEGOCIO.md`
+- Quando a guia escolhida no CRM não estava em Exames em aberto, o robô executava a primeira da lista: a sessão ia
+  para uma guia na Unimed e era debitada de outra no CRM. Isso aconteceu de 34 a 69 vezes por semana em out–dez/2026.
+- Agora falha com `GUIA_NAO_ENCONTRADA`, e a mensagem lista as guias que o portal mostra para o paciente. Sem número
+  da guia, falha com `GUIA_NAO_INFORMADA`. Nos dois casos para antes do QR Code e nada é executado. Decisão do
+  responsável em 18/12/2026.
+- O número precisa ser igual ao da lista, não só estar contido nele. A espera pela tabela agora é real: antes, uma
+  tabela lenta virava "não achei".
+- **Efeito esperado:** as execuções que antes caíam em outra guia passam a aparecer como erro para a equipe resolver.
+- Testado em tela simulada (guia na lista, fora da lista, sem número, tabela atrasada, número parecido), **não no
+  portal**.
+
 ### Unimed: guia que o portal não confirmou ia para o CRM como aprovada
 **Arquivos:** `unimed-mvp-final/src/{finalizar,autorizacao,types}.ts`, `DOCUMENTACAO_ROBO.md`
 - Caso: uma paciente com duas guias pedidas em 17 e 18/12. As duas estão no CRM, mas não
