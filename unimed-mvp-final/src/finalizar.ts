@@ -14,6 +14,71 @@ const SELETORES_SOLICITANTE = [
   'input[name="NM_SOLIC"]',
 ];
 
+/**
+ * Quanto esperar pela tela "Operação realizada com sucesso" depois do clique em
+ * Finalizar (além dos até 30s de networkidle e 5s fixos que já vêm antes).
+ * Longa de propósito: desistir cedo de um portal lento que grava depois deixaria
+ * a guia na Unimed sem registro no CRM. Cabe no ROBO_TIMEOUT_MS (180s) do servidor:
+ * uma autorização normal leva ~80s.
+ */
+const ESPERA_TELA_SUCESSO_MS = 40_000;
+
+/**
+ * O portal não mostrou a tela de sucesso: a guia NÃO vai para o CRM.
+ *
+ * Não dá para afirmar que nada foi gravado (o portal pode ter gravado depois),
+ * então a mensagem manda conferir antes de repetir. O número em #NR_GUIA vai na
+ * mensagem só como pista: é a RESERVA que o SGU faz ao abrir o formulário, não
+ * prova de guia criada.
+ */
+export async function falharGuiaNaoConfirmada(page: Page, config: Config): Promise<never> {
+  const reserva = (
+    await page.locator("#NR_GUIA").first().inputValue({ timeout: 2000 }).catch(() => "")
+  ).trim();
+
+  // Só a faixa VISÍVEL: o portal pode deixar faixas escondidas no HTML.
+  const faixa = (
+    await page
+      .evaluate(() =>
+        Array.from(document.querySelectorAll("td.MagnetoErrorDataTD"))
+          .filter((el) => el.getClientRects().length > 0)
+          .map((el) => (el as HTMLElement).innerText || "")
+          .join(" ")
+      )
+      .catch(() => "")
+  )
+    .replace(/\s+/g, " ")
+    .trim();
+
+  try {
+    const fs = await import("fs");
+    const pathMod = await import("path");
+    fs.writeFileSync(pathMod.resolve("./dump-finalizacao.html"), await page.content(), "utf-8");
+    await page.screenshot({ path: pathMod.resolve("./dump-finalizacao.png"), fullPage: true });
+  } catch {
+    // o dump é diagnóstico; não pode esconder o erro principal
+  }
+
+  const screenshot = await capturarScreenshot(page, "guia_nao_confirmada", config.screenshotDir);
+
+  logger.error(
+    { reserva, faixa, url: page.url(), screenshot },
+    "portal não mostrou 'Operação realizada com sucesso' — guia NÃO confirmada"
+  );
+
+  throw new Error(
+    "GUIA_NAO_CONFIRMADA: cliquei em Finalizar e o portal não mostrou \"Operação realizada com " +
+      "sucesso\". A guia NÃO foi registrada no CRM. " +
+      (faixa
+        ? `O portal mostrou: "${faixa}". `
+        : "Nenhuma mensagem de erro apareceu na tela. ") +
+      "Antes de repetir, procure o paciente pelo nome em Utilitários → Consulta Solicitações" +
+      (reserva ? ` (o formulário tinha reservado o número ${reserva})` : "") +
+      ": se a guia estiver lá, cadastre no CRM à mão em vez de repetir. " +
+      `Print: ${screenshot}`
+  );
+}
+
 /** Lê o nome do solicitante que está no formulário, "" se o campo estiver vazio ou ausente. */
 export async function lerSolicitante(page: Page): Promise<string> {
   for (const sel of SELETORES_SOLICITANTE) {
@@ -311,21 +376,42 @@ export async function finalizarGuia(
   }
   let numeroGuia: string | null = null;
   let senhaAutorizacao: string | null = null;
-  let situacaoGuia: "APROVADO" | "EM_ANALISE" | "NEGADA" = "APROVADO";
+  // Se a leitura da situação falhar, fica EM_ANALISE: pedir revisão é melhor
+  // do que liberar sessão contra uma guia que pode não estar aprovada.
+  let situacaoGuia: "APROVADO" | "EM_ANALISE" | "NEGADA" = "EM_ANALISE";
 
-  // ESTRATÉGIA 0: detecta tela de "Lista de guias de solicitação" (página de sucesso pós-geração).
-  // Quando o portal redireciona para /exames/novo/lista_impressao.do, mostra:
-  //   "Operação realizada com sucesso!"
-  //   tabela com colunas Data Solicitação | Nº Guia | Situação | Tipo | Senha de Autorização | ...
-  // Aguarda essa tela aparecer e extrai o número da tabela.
+  // SÓ É SUCESSO COM A TELA DE SUCESSO.
+  //
+  // Quando o portal grava a guia, ele vai para /exames/novo/lista_impressao.do e mostra
+  // "Operação realizada com sucesso!" com a tabela Nº Guia | Situação | Senha de Autorização.
+  //
+  // Até 18/12/2026, se essa tela não aparecia em 5s, o robô procurava um número em
+  // outros lugares — o campo #NR_GUIA do formulário e um regex solto no texto — e,
+  // achando, declarava APROVADO. Só que o SGU preenche #NR_GUIA com um número RESERVADO
+  // assim que o formulário abre, inclusive quando depois recusa a guia (o dump de
+  // 03/09 tem NR_GUIA=50144371407 ao lado de "EXCEDEU O LIMITE DE SESSÕES DE
+  // PSICOTERAPIA"). Mensagens de recusa que não estão em `padroesErro` passavam
+  // direto, e o CRM recebia guia ativa, sem senha, que não existe na Unimed. Foi o
+  // caso de uma paciente em 17 e 18/12/2026 (duas guias que só existiam no CRM).
+  //
+  // Por isso não há mais plano B: sem a tela de sucesso, o job falha com
+  // GUIA_NAO_CONFIRMADA e nada vai para o CRM. A espera é longa porque um portal
+  // lento que grava depois, com o robô já desistido, geraria o erro oposto
+  // (guia na Unimed sem registro no CRM) — e a mensagem manda conferir antes de repetir.
+  const confirmou = await page
+    .waitForFunction(
+      () => /Opera[çc][ãa]o realizada com sucesso/i.test(document.body.innerText || ""),
+      undefined,
+      { timeout: ESPERA_TELA_SUCESSO_MS }
+    )
+    .then(() => true)
+    .catch(() => false);
+
+  if (!confirmou) {
+    await falharGuiaNaoConfirmada(page, config);
+  }
+
   try {
-    await page.waitForFunction(
-      () => {
-        const texto = document.body.innerText || "";
-        return /Opera[çc][ãa]o realizada com sucesso/i.test(texto);
-      },
-      { timeout: 5000 }
-    );
     logger.info("tela 'Operação realizada com sucesso' detectada");
 
     // Tenta capturar número da guia por múltiplos seletores
@@ -423,69 +509,8 @@ export async function finalizarGuia(
         // ignora se não achar senha/situação
       }
     }
-  } catch {
-    logger.debug("tela de sucesso não detectada — tentando outras estratégias");
-  }
-
-  // ESTRATÉGIA 1: input #NR_GUIA (caso ainda esteja no formulário antigo)
-  if (!numeroGuia) {
-    try {
-      const valor = await page.locator('#NR_GUIA').inputValue({ timeout: 2000 });
-      if (valor && /^\d{8,}$/.test(valor)) {
-        numeroGuia = valor;
-        logger.info({ numeroGuia, fonte: "#NR_GUIA" }, "número da guia capturado");
-      }
-    } catch {
-      logger.debug("#NR_GUIA não encontrado ou vazio");
-    }
-  }
-
-  // ESTRATÉGIA 2: regex no texto da página
-  if (!numeroGuia) {
-    try {
-      const conteudo = await page.content();
-      const match = conteudo.match(/N[º°o]\s*Guia[:\s]*(\d{8,})/i);
-      if (match) {
-        numeroGuia = match[1];
-        logger.info({ numeroGuia, fonte: "regex texto" }, "número da guia capturado");
-      }
-    } catch {
-      logger.debug("regex no texto falhou");
-    }
-  }
-
-  // ESTRATÉGIA 3: aguarda mensagem de sucesso ou redirecionamento
-  if (!numeroGuia) {
-    try {
-      await page.waitForFunction(
-        () => {
-          const texto = document.body.innerText;
-          const match = texto.match(/N[º°o]\s*Guia[:\s]*(\d{8,})|guia.*(\d{8,})/i);
-          return match !== null;
-        },
-        { timeout: 10000 }
-      );
-
-      const conteudo = await page.content();
-      const match = conteudo.match(/N[º°o]\s*Guia[:\s]*(\d{8,})|guia.*?(\d{8,})/i);
-      numeroGuia = match?.[1] || match?.[2] || null;
-      if (numeroGuia) {
-        logger.info({ numeroGuia, fonte: "waitForFunction" }, "número da guia capturado");
-      }
-    } catch {
-      logger.error("timeout esperando número da guia aparecer");
-    }
-  }
-
-  // Verifica se houve algum indicador de erro de validação
-  const temErroValidacao = await page
-    .locator('text=/Existem erros|campo.*obrigat|valor.*inválido|não foi possível/i')
-    .first()
-    .isVisible({ timeout: 1000 })
-    .catch(() => false);
-
-  if (temErroValidacao) {
-    logger.warn("portal exibiu mensagem de erro/validação");
+  } catch (err) {
+    logger.warn({ err: (err as Error).message }, "falha ao ler a tabela da tela de sucesso");
   }
 
   // === DUMP da tela de sucesso (SEMPRE, para diagnóstico da situação) ===
@@ -519,13 +544,18 @@ export async function finalizarGuia(
   }
 
   if (!numeroGuia) {
+    // Aqui a Unimed CONFIRMOU a guia — só não achamos o número na tabela.
+    // Repetir geraria duplicada.
     const screenshotErro = await capturarScreenshot(
       page,
-      "finalizacao_falhou",
+      "numero_nao_capturado",
       config.screenshotDir
     );
     throw new Error(
-      `FINALIZACAO_FALHOU: número da guia não capturado. Screenshot: ${screenshotErro}. URL atual: ${page.url()}`
+      "NUMERO_GUIA_NAO_CAPTURADO: o portal mostrou \"Operação realizada com sucesso\", então a guia " +
+        "FOI criada na Unimed, mas não consegui ler o número dela. NÃO repita (geraria guia duplicada): " +
+        "procure a guia do paciente em Utilitários → Consulta Solicitações e cadastre no CRM à mão. " +
+        `Print: ${screenshotErro}`
     );
   }
 

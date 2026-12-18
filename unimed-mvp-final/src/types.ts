@@ -72,6 +72,7 @@ export type ErroCodigo =
   // Finalização
   | "FINALIZACAO_FALHOU"
   | "GUIA_NAO_GERADA"
+  | "GUIA_NAO_CONFIRMADA"
   | "NUMERO_GUIA_NAO_CAPTURADO"
   // Outros
   | "GUIA_DUPLICADA"

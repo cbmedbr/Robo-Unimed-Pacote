@@ -4,6 +4,25 @@
 
 ---
 
+## 18/12/2026
+
+### Unimed: guia que o portal não confirmou ia para o CRM como aprovada
+**Arquivos:** `unimed-mvp-final/src/{finalizar,autorizacao,types}.ts`, `DOCUMENTACAO_ROBO.md`
+- Caso: uma paciente com duas guias pedidas em 17 e 18/12. As duas estão no CRM, mas não
+  existem na Unimed. Os dois jobs estão como sucesso/APROVADO e **sem senha**.
+- Causa: quando a tela "Operação realizada com sucesso" não aparecia em 5s, o robô lia o número no campo
+  `#NR_GUIA` do formulário (ou num regex solto) e declarava APROVADO. Esse campo é só uma **reserva** que o SGU faz
+  ao abrir o formulário. As recusas que não estão na lista de padrões de erro passavam direto, por exemplo
+  "EXCEDEU O LIMITE DE SESSÕES DE PSICOTERAPIA" e os contatos do beneficiário (conferido no dump de 03/09).
+- Agora só é sucesso com a tela de sucesso, esperada até 40s. Sem ela, o job falha com `GUIA_NAO_CONFIRMADA`:
+  nada vai para o CRM, e a mensagem traz a faixa vermelha e manda conferir em Consulta Solicitações antes de repetir.
+- Se a leitura da situação falhar na tela de sucesso, a guia fica EM_ANALISE, como já dizia esta documentação.
+  Antes ficava APROVADO.
+- A sequência de passos no portal não muda. Testado com a tela real de recusa (dump de 03/09), **não com uma guia
+  nova no portal**.
+- Não está resolvido: o que o portal mostrou nesse caso. O print `sucesso_<número>.png` está no PC que rodou
+  o job, em `C:\Robo-Unimed\unimed-mvp-final\screenshots\`.
+
 ## 16/12/2026
 
 ### Unimed: código novo da Terapia ABA (2250005286) e fim do antigo em 31/12

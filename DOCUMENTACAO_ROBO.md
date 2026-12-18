@@ -243,12 +243,22 @@ semana recebia autorização para metade das sessões que usava.
   existir e continuar vazio depois de re-preencher, lança `FINALIZACAO_FALHOU`
 - Clica `#Botao_Finalizar` ou `input[name="Botao_Finalizar"]` ou `input[value="Finalizar"]`
 - **Detecção de erros:** busca no HTML padrões de erro de validação
-- **Captura do número da guia** (4 estratégias em ordem):
-  1. Aguarda "Operação realizada com sucesso" → lê `#linkNrGuia`
-  2. Lê `#NR_GUIA` (input)
-  3. Regex no HTML: `/Nº\s*Guia[:\s]*(\d{8,})/i`
-  4. `waitForFunction` com polling
-- **Detecção de situação:** NEGADA, EM_ANALISE, EM_EXECUCAO (default: EM_ANALISE)
+- **Só é sucesso com a tela "Operação realizada com sucesso"** — espera até 40s
+  (`ESPERA_TELA_SUCESSO_MS`) e lê o número na tabela dela (`#linkNrGuia`, senão a primeira
+  célula com 8+ dígitos).
+  - Sem essa tela → **`GUIA_NAO_CONFIRMADA`**, nada vai para o CRM. A mensagem traz o texto da
+    faixa vermelha **visível** (`td.MagnetoErrorDataTD`) e manda procurar o paciente em
+    Consulta Solicitações antes de repetir.
+  - **Nunca ler o número de `#NR_GUIA`.** O SGU preenche esse campo com um número **reservado**
+    assim que o formulário abre, inclusive quando depois recusa a guia (dump de 03/09/2026:
+    `NR_GUIA=50144371407` ao lado de "EXCEDEU O LIMITE DE SESSÕES DE PSICOTERAPIA"). Até
+    18/12/2026 o robô usava esse campo (e um regex solto no texto) quando a tela de sucesso não
+    aparecia, e gravava no CRM guia "APROVADA", sem senha, que não existe na Unimed. O número
+    reservado só aparece na mensagem de erro, como pista.
+  - Com a tela de sucesso mas sem número legível → `NUMERO_GUIA_NAO_CAPTURADO`: a guia **foi**
+    criada; não repetir, cadastrar no CRM à mão.
+- **Detecção de situação:** NEGADA, EM_ANALISE, EM_EXECUCAO (default: EM_ANALISE, também se a
+  leitura falhar)
 - **Captura de senha:** regex no HTML da tela de sucesso
 - **Captura da quantidade autorizada** (`lerQuantidades`) — ver abaixo
 - Salva `dump-sucesso.html` + `dump-sucesso.png`
@@ -526,6 +536,8 @@ Layout da linha (confirmado em 21/08/2026 contra guias reais):
 | `GUIA_NEGADA` | (SC Saúde) A operadora negou a solicitação |
 | `AUTORIZADOR_INDISPONIVEL` | O SGU não conseguiu falar com o **Autorizador** — o serviço externo que ele chama para validar a guia. Não é erro de preenchimento, e **não significa portal fora do ar**: em 17/11/2026 a colaboradora viu essa tela com o portal normal. **Causa desconhecida.** Descartados com dados: portal fora do ar (outras guias passaram nos mesmos minutos), intercâmbio (a operadora da carteira tem 53 aprovações em 60 dias) e o médico solicitante (4 aprovações com o mesmo CRM). Falhas opacas assim já se resolveram na 2ª ou 3ª tentativa para o mesmo paciente. Conferir se a guia já foi criada antes de repetir (risco de duplicar); se insistir, fazer a guia à mão — se a faixa aparecer para a pessoa também, é chamado na Unimed |
 | `GUIA_NAO_GERADA` | Número da guia não capturado |
+| `GUIA_NAO_CONFIRMADA` | Depois do Finalizar o portal não mostrou "Operação realizada com sucesso" em 40s. A guia não vai para o CRM. A mensagem traz a faixa vermelha visível, se houver (ex.: "EXCEDEU O LIMITE DE SESSÕES DE PSICOTERAPIA", contatos do beneficiário). Conferir o paciente em Consulta Solicitações antes de repetir: se o portal gravou depois, repetir duplica |
+| `NUMERO_GUIA_NAO_CAPTURADO` | A tela de sucesso apareceu (a guia **existe** na Unimed), mas o número não foi lido. Não repetir: cadastrar no CRM à mão |
 
 ### Execução de Sessão
 | Código | Causa |
