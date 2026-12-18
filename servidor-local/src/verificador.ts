@@ -319,6 +319,113 @@ async function atualizarComResultado(
 }
 
 // ============================================================================
+// Rede de segurança: guias APROVADAS sem senha
+// ============================================================================
+//
+// Até 18/12/2026 o robô de autorização podia gravar no CRM, como APROVADA, uma
+// guia que nunca existiu na Unimed: sem a tela de sucesso, ele lia o número
+// RESERVADO do formulário (#NR_GUIA). O sinal no banco era o job sucesso/
+// APROVADO SEM SENHA. A causa foi corrigida em finalizar.ts; isto é a rede
+// para qualquer outro caminho que produza o mesmo sintoma.
+//
+// Só AVISA: grava erro_codigo/erro_mensagem no job e escreve no log. Não mexe
+// no status do job nem da guia — o "não encontrada" do verificador ainda não
+// foi validado o bastante para tirar uma guia de circulação sozinho.
+//
+// Só os últimos 7 dias: o robô de verificação tenta limpar o filtro de data
+// de Consulta Solicitações por nomes de campo não confirmados no portal; se
+// não limpar, vale o padrão de um mês, e uma guia mais velha que isso
+// apareceria como "não encontrada" sem ser verdade.
+
+const PRAZO_SEM_SENHA_DIAS = 7;
+
+export async function listarAprovadasSemSenha(): Promise<JobEmAnalise[]> {
+  const prazo = new Date(Date.now() - PRAZO_SEM_SENHA_DIAS * 86400_000).toISOString();
+  const { data, error } = await supabase
+    .from("unimed_aprovacao_jobs")
+    .select("id, numero_guia_unimed, guia_id, paciente_nome_snapshot, plano_saude_nome_snapshot, created_at")
+    .eq("status", "sucesso")
+    .eq("situacao_unimed", "APROVADO")
+    .is("senha_autorizacao", null)
+    .not("numero_guia_unimed", "is", null)
+    .gte("created_at", prazo)
+    // Já avisado não é conferido de novo a cada 4h; falha de verificação é.
+    .or("erro_codigo.is.null,erro_codigo.eq.FALHA_NA_VERIFICACAO");
+
+  if (error) {
+    console.error("[cron] Erro ao listar guias aprovadas sem senha:", error.message);
+    return [];
+  }
+  // Só Unimed: SC Saúde e Casacaresc não estão em Consulta Solicitações do SGU.
+  return ((data ?? []) as (JobEmAnalise & { plano_saude_nome_snapshot?: string | null })[]).filter(
+    (j) => operadoraDoJob({ plano_saude_nome_snapshot: j.plano_saude_nome_snapshot ?? "" }) === "unimed"
+  );
+}
+
+async function avisarNoJob(jobId: string, erro_codigo: string, erro_mensagem: string): Promise<void> {
+  await supabase
+    .from("unimed_aprovacao_jobs")
+    .update({ erro_codigo, erro_mensagem, updated_at: new Date().toISOString() })
+    .eq("id", jobId);
+}
+
+export async function conferirAprovadasSemSenha(): Promise<void> {
+  const jobs = await listarAprovadasSemSenha();
+  if (jobs.length === 0) return;
+
+  console.log(`[cron] Conferindo ${jobs.length} guia(s) aprovada(s) sem senha no portal...`);
+  const resultados = await rodarVerificadorSubprocesso(jobs.map((j) => j.numero_guia_unimed));
+  const porNumero = new Map(resultados.map((r) => [r.numero_guia, r]));
+
+  for (const job of jobs) {
+    const r = porNumero.get(job.numero_guia_unimed);
+    const quem = `${job.numero_guia_unimed} (${job.paciente_nome_snapshot})`;
+    if (!r || r.situacao === "ERRO") {
+      await avisarNoJob(job.id, "FALHA_NA_VERIFICACAO", r?.motivo ?? "Verificador não devolveu resultado");
+      continue;
+    }
+
+    switch (r.situacao) {
+      case "APROVADO":
+        // Existe e está autorizada: só completa a senha, se o portal mostrou.
+        console.log(`[cron] ✓ Guia aprovada sem senha ${quem} existe no portal`);
+        await supabase
+          .from("unimed_aprovacao_jobs")
+          .update({
+            senha_autorizacao: r.senha_autorizacao ?? null,
+            erro_codigo: null,
+            erro_mensagem: null,
+            updated_at: new Date().toISOString(),
+          })
+          .eq("id", job.id);
+        break;
+
+      case "NAO_ENCONTRADA":
+        console.error(`[cron] ⚠️ Guia ${quem} está ATIVA no CRM e NÃO aparece em Consulta Solicitações`);
+        await avisarNoJob(
+          job.id,
+          "GUIA_NAO_ENCONTRADA_NA_VERIFICACAO",
+          "Atenção: esta guia está ativa no CRM, mas não aparece em Consulta Solicitações da Unimed. " +
+            "Pode ser uma guia que nunca foi criada no portal. Confira no portal antes de executar sessões nela."
+        );
+        break;
+
+      case "EM_ANALISE":
+      case "NEGADA":
+        console.error(`[cron] ⚠️ Guia ${quem} está ATIVA no CRM, mas no portal: ${r.motivo ?? r.situacao}`);
+        await avisarNoJob(
+          job.id,
+          "SITUACAO_DIVERGENTE_NA_VERIFICACAO",
+          `Atenção: esta guia está ativa no CRM, mas no portal da Unimed está "${
+            r.situacao === "EM_ANALISE" ? "em análise" : r.motivo ?? "negada"
+          }". Confira no portal antes de executar sessões nela.`
+        );
+        break;
+    }
+  }
+}
+
+// ============================================================================
 // Função pública: verifica todos os jobs elegíveis
 // ============================================================================
 
@@ -338,6 +445,13 @@ export async function verificarJobsEmAnalise(
   const inicio = Date.now();
   // Casacaresc tem portal e checagem próprios (sem prazo). Nunca lança erro.
   await verificarCasacarescEmAnalise();
+  // Rede de segurança das aprovadas sem senha. Nunca derruba a verificação
+  // das guias em análise, que vem logo abaixo.
+  try {
+    await conferirAprovadasSemSenha();
+  } catch (e) {
+    console.error("[cron] Falha ao conferir guias aprovadas sem senha:", (e as Error).message);
+  }
   const jobs = await listarJobsEmAnalise(forcarTodos);
 
   if (jobs.length === 0) {

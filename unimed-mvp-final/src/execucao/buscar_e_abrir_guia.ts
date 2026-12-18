@@ -122,33 +122,63 @@ export async function buscarEAbrirGuia(
     );
   }
 
-  // 5. Clicar na guia correta
-  let codigoConfere = false;
-  if (codigoGuia) {
-    // Tenta clicar no link que contém o código da guia
-    const linkGuia = page.locator(`a.MagnetoDataLink:has-text("${codigoGuia}")`).first();
-    const visivel = await linkGuia.isVisible({ timeout: 2000 }).catch(() => false);
-    if (visivel) {
-      logger.info({ codigoGuia }, "clicando na guia pelo código");
-      await linkGuia.click({ timeout, noWaitAfter: true });
-      codigoConfere = true;
-    } else {
-      // Fallback: clica na primeira (mais recente)
-      // Volta no resultado: quem escolheu a guia na tela precisa saber que o
-      // robo executou outra.
-      logger.warn({ codigoGuia }, "código da guia não encontrado na lista, clicando na primeira");
-      await page.locator("tbody tr:nth-child(2) a.MagnetoDataLink").first().click({ timeout, noWaitAfter: true });
-    }
-  } else {
-    // Sem código: clica na primeira
-    logger.info("clicando na primeira guia");
-    await page.locator("tbody tr:nth-child(2) a.MagnetoDataLink").first().click({ timeout, noWaitAfter: true });
+  // 5. Clicar na guia correspondente — SÓ nela.
+  //
+  // Até 18/12/2026, sem o código ou sem achá-lo na lista, o robô clicava na
+  // PRIMEIRA guia do paciente e executava a sessão nela. A sessão era gravada
+  // na Unimed numa guia e debitada no CRM em outra: 34 a 69 execuções por
+  // semana em out–dez/2026, e era assim que guias que nunca existiram na
+  // Unimed (o caso do #NR_GUIA, ver finalizar.ts) pareciam funcionar.
+  //
+  // Agora, decisão do responsável em 18/12/2026: sem a guia correspondente,
+  // para aqui com erro — antes de abrir guia, antes do QR Code, sem executar.
+  // Só dígitos: é como o número aparece na lista do portal (no CRM, em
+  // 90 dias, todo código é só dígitos ou vazio).
+  const codigo = (codigoGuia || "").replace(/\D/g, "");
+  if (!codigo) {
+    throw new RoboError(
+      "GUIA_NAO_INFORMADA",
+      "O CRM não informou qual guia executar, e o robô não executa sem saber qual é. " +
+        "Escolha a guia da sessão no CRM e tente de novo. Nada foi executado."
+    );
   }
+
+  // Texto do link IGUAL ao código (não "contém"), e `waitFor` em vez de
+  // `isVisible`: o isVisible não espera (ver acima), então uma tabela que
+  // ainda estava renderizando virava "guia não encontrada".
+  const linkGuia = page
+    .locator("a.MagnetoDataLink")
+    .filter({ hasText: new RegExp(`^\\s*${codigo}\\s*$`) })
+    .first();
+  const achou = await linkGuia
+    .waitFor({ state: "visible", timeout: 10000 })
+    .then(() => true)
+    .catch(() => false);
+
+  if (!achou) {
+    const naTela = (await page.locator("a.MagnetoDataLink").allInnerTexts().catch(() => [] as string[]))
+      .map((t) => t.trim())
+      .filter((t) => /^\d{8,}$/.test(t));
+    logger.error({ codigo, naTela, count }, "guia pedida não está em exames em aberto — nada executado");
+    throw new RoboError(
+      "GUIA_NAO_ENCONTRADA",
+      `A guia ${codigo} não está em Exames em aberto para "${nomePaciente}". ` +
+        (naTela.length
+          ? `O portal mostra para esse nome: ${naTela.join(", ")}. `
+          : `O portal encontrou ${count} exame(s), mas nenhum com esse número. `) +
+        "Nada foi executado. Confira no CRM se a guia escolhida é a certa: ela pode não existir na " +
+        "Unimed, estar vencida ou sem saldo."
+    );
+  }
+
+  logger.info({ codigo }, "clicando na guia pelo código");
+  await linkGuia.click({ timeout, noWaitAfter: true });
+  const codigoConfere = true;
 
   // 6. Aguardar tela de execução
   await page.waitForURL(/\/sadt\/execucao\.do/, { timeout });
 
   logger.info("tela de execução da guia aberta");
 
-  return { codigoConfere, codigoPedido: codigoGuia || "" };
+  return { codigoConfere, codigoPedido: codigo };
 }

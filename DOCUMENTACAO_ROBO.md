@@ -78,8 +78,9 @@ Onde o robô barra, a partir de 01/01/2027 (`erro_codigo = CODIGO_ABA_ANTIGO`):
 2. **Execução, antes do portal** (`executor-sessao.ts`): lê `guias.codigo_procedimento` da guia pedida. O banco
    já recusa o job ao nascer (409 no `index.ts`); isto cobre o job criado em 31/12 que só rodou depois.
 3. **Execução, na tela da guia** (`preparar_execucao.ts`): lê `#CD_ITEM_1`; se o campo não existir na tela,
-   procura nos campos e no texto. É a única defesa quando o portal não tem a guia pedida e o robô abre a
-   primeira da lista. Sem achar código nenhum, segue e registra no log. **O nome do campo nesta tela ainda não
+   procura nos campos e no texto. Desde 18/12/2026 o robô não abre mais "a primeira da lista" quando não acha a
+   guia pedida (ver Etapas 2-3), então esta conferência deixou de ser a única defesa. Sem achar código nenhum,
+   segue e registra no log. **O nome do campo nesta tela ainda não
    foi confirmado no portal real** (na de autorização é `#CD_ITEM_1`).
 
 A guia nasce com `codigo_procedimento` só na Unimed: SC Saúde e Casacaresc recebem no job o código antigo da
@@ -243,12 +244,22 @@ semana recebia autorização para metade das sessões que usava.
   existir e continuar vazio depois de re-preencher, lança `FINALIZACAO_FALHOU`
 - Clica `#Botao_Finalizar` ou `input[name="Botao_Finalizar"]` ou `input[value="Finalizar"]`
 - **Detecção de erros:** busca no HTML padrões de erro de validação
-- **Captura do número da guia** (4 estratégias em ordem):
-  1. Aguarda "Operação realizada com sucesso" → lê `#linkNrGuia`
-  2. Lê `#NR_GUIA` (input)
-  3. Regex no HTML: `/Nº\s*Guia[:\s]*(\d{8,})/i`
-  4. `waitForFunction` com polling
-- **Detecção de situação:** NEGADA, EM_ANALISE, EM_EXECUCAO (default: EM_ANALISE)
+- **Só é sucesso com a tela "Operação realizada com sucesso"** — espera até 40s
+  (`ESPERA_TELA_SUCESSO_MS`) e lê o número na tabela dela (`#linkNrGuia`, senão a primeira
+  célula com 8+ dígitos).
+  - Sem essa tela → **`GUIA_NAO_CONFIRMADA`**, nada vai para o CRM. A mensagem traz o texto da
+    faixa vermelha **visível** (`td.MagnetoErrorDataTD`) e manda procurar o paciente em
+    Consulta Solicitações antes de repetir.
+  - **Nunca ler o número de `#NR_GUIA`.** O SGU preenche esse campo com um número **reservado**
+    assim que o formulário abre, inclusive quando depois recusa a guia (dump de 03/09/2026:
+    `NR_GUIA=50144371407` ao lado de "EXCEDEU O LIMITE DE SESSÕES DE PSICOTERAPIA"). Até
+    18/12/2026 o robô usava esse campo (e um regex solto no texto) quando a tela de sucesso não
+    aparecia, e gravava no CRM guia "APROVADA", sem senha, que não existe na Unimed. O número
+    reservado só aparece na mensagem de erro, como pista.
+  - Com a tela de sucesso mas sem número legível → `NUMERO_GUIA_NAO_CAPTURADO`: a guia **foi**
+    criada; não repetir, cadastrar no CRM à mão.
+- **Detecção de situação:** NEGADA, EM_ANALISE, EM_EXECUCAO (default: EM_ANALISE, também se a
+  leitura falhar)
 - **Captura de senha:** regex no HTML da tela de sucesso
 - **Captura da quantidade autorizada** (`lerQuantidades`) — ver abaixo
 - Salva `dump-sucesso.html` + `dump-sucesso.png`
@@ -318,11 +329,24 @@ Mesmo `fazerLogin()` da autorização.
 3. Preenche nome do paciente em `input[name="s_nm_benef"]`
 4. Clica Filtrar
 5. Verifica contagem de exames encontrados
-6. Clica na guia pelo código (ou primeira da lista)
+6. Clica **só** na guia cujo link é exatamente o código (espera até 10s pela tabela). Sem código →
+   `GUIA_NAO_INFORMADA`; código fora da lista → `GUIA_NAO_ENCONTRADA`. Nos dois casos para antes de abrir guia
+   e antes do QR Code: nada é executado
 7. Aguarda URL conter `/sadt/execucao.do`
-8. Devolve `{ codigoConfere, codigoPedido }`
+8. Devolve `{ codigoConfere, codigoPedido }` (`codigoConfere` agora é sempre `true`; o campo fica porque
+   servidores antigos ainda o leem)
 
-**Qual guia é executada (revisado em 26/08/2026).** O código vem do CRM em `guia.codigo` e o robô clica no link que casa com ele. Se aquele código **não estiver em "exames em aberto"**, ele cai num fallback e abre a **primeira da lista** — a mais recente.
+**Qual guia é executada (revisado em 18/12/2026).** O código vem do CRM em `guia.codigo` e o robô clica no link
+cujo texto é **exatamente** esse número. Se ele não estiver em "exames em aberto", a execução **falha** com
+`GUIA_NAO_ENCONTRADA`, e a mensagem lista as guias que o portal mostra para aquele nome. Decisão do responsável em
+18/12/2026: nunca executar em outra guia do paciente.
+
+Até então havia um fallback que abria a **primeira da lista**. A sessão ia para uma guia na Unimed e era debitada
+de outra no CRM: 34 a 69 execuções por semana em out–dez/2026. Era também o que fazia as guias que nunca existiram
+na Unimed (o caso do `#NR_GUIA`, Etapa 10) parecerem funcionar. A conferência usava `isVisible`, que não espera;
+uma tabela ainda renderizando virava "não achei" e caía no fallback. Agora é `waitFor`.
+
+Histórico (26/08/2026):
 
 Isso era só uma linha de log. A partir de 26/08/2026 o CRM deixa a colaboradora **escolher** qual guia executar, então executar outra deixou de ser detalhe: `buscarEAbrirGuia` devolve `codigoConfere: false`, `executar_sessao.ts` repassa no resultado, e o servidor grava o aviso em `unimed_execucao_jobs.erro_mensagem` mesmo quando o job dá `sucesso`. Sem isso a pessoa escolhia a guia A, o robô executava a B e nada na tela dizia.
 
@@ -453,6 +477,24 @@ Layout da linha (confirmado em 21/08/2026 contra guias reais):
    - EM_ANALISE → carimba `updated_at` (registro de quando foi checada)
    - NAO_ENCONTRADA / ERRO → grava `erro_codigo` no job
 
+### Rede de segurança: guias aprovadas sem senha (desde 18/12/2026)
+
+No mesmo ciclo de 4h, antes das guias em análise, `conferirAprovadasSemSenha()` confere no portal os jobs
+**Unimed** `sucesso`/`APROVADO` **sem senha** dos **últimos 7 dias**. Foi esse o sintoma das guias que o robô
+gravou no CRM sem existirem na Unimed (número reservado em `#NR_GUIA`, ver Etapa 10).
+
+- Achou e está autorizada → completa a senha e limpa o aviso.
+- Não achou → `erro_codigo = GUIA_NAO_ENCONTRADA_NA_VERIFICACAO`, com aviso no `erro_mensagem` e no log.
+- No portal está em análise ou negada → `SITUACAO_DIVERGENTE_NA_VERIFICACAO`.
+- **Só avisa: não muda o status do job nem da guia.** O "não encontrada" ainda não foi validado o bastante
+  para tirar uma guia de circulação sozinho.
+- **Por que 7 dias:** o robô limpa o filtro de data de Consulta Solicitações por nomes de campo (`s_dt_ini`,
+  `s_dt_fim`) não confirmados no portal. Se não limpar, vale o padrão de um mês, e uma guia mais antiga
+  apareceria como "não encontrada" sem ser verdade. Isso também vale para as guias em análise antigas.
+- Job já avisado não é conferido de novo; `FALHA_NA_VERIFICACAO` é.
+- No CRM, o `erro_mensagem` aparece só como dica ao passar o mouse no selo do job. Um alerta visível exige
+  mudança no CRM.
+
 ### Armadilhas (aprendidas na marra)
 
 - **Nunca usar `html.includes(numeroGuia)` para saber se achou.** O número volta
@@ -510,6 +552,10 @@ Layout da linha (confirmado em 21/08/2026 contra guias reais):
 |---|---|
 | `CAMPO_OBRIGATORIO_REJEITADO` | Modal ou campo obrigatório não encontrado |
 | `EXAMES_EM_ABERTO_NAO_ABRIU` | Cliquei em Exames em aberto e a tela de filtro não apareceu — em geral lentidão do portal; nada foi alterado |
+| `GUIA_NAO_ENCONTRADA` | (Execução) A guia escolhida no CRM não está em Exames em aberto para o paciente. Nada foi executado. A mensagem lista as guias que o portal mostra. Causas: guia que não existe na Unimed, vencida ou sem saldo, ou CRM com a guia errada |
+| `GUIA_NAO_INFORMADA` | (Execução) O CRM não mandou o número da guia. Nada foi executado |
+| `GUIA_NAO_ENCONTRADA_NA_VERIFICACAO` | (Checagem de 4h) A guia não aparece em Consulta Solicitações. Em guia aprovada sem senha: provável guia que nunca existiu na Unimed. Só aviso; nada muda de status |
+| `SITUACAO_DIVERGENTE_NA_VERIFICACAO` | (Checagem de 4h) Guia ativa no CRM, mas em análise ou negada no portal. Só aviso |
 | `INDICACAO_CLINICA_AUSENTE` | Indicação clínica vazia ou campo ausente — obrigatória para "Outras Terapias" |
 | `CID_SEM_DESCRICAO` | CID do job não está na tabela `cids`, então não há descrição para montar a indicação clínica (falha no servidor, antes do robô) |
 | `PROCEDIMENTO_INVALIDO` | Código inválido |
@@ -526,6 +572,8 @@ Layout da linha (confirmado em 21/08/2026 contra guias reais):
 | `GUIA_NEGADA` | (SC Saúde) A operadora negou a solicitação |
 | `AUTORIZADOR_INDISPONIVEL` | O SGU não conseguiu falar com o **Autorizador** — o serviço externo que ele chama para validar a guia. Não é erro de preenchimento, e **não significa portal fora do ar**: em 17/11/2026 a colaboradora viu essa tela com o portal normal. **Causa desconhecida.** Descartados com dados: portal fora do ar (outras guias passaram nos mesmos minutos), intercâmbio (a operadora da carteira tem 53 aprovações em 60 dias) e o médico solicitante (4 aprovações com o mesmo CRM). Falhas opacas assim já se resolveram na 2ª ou 3ª tentativa para o mesmo paciente. Conferir se a guia já foi criada antes de repetir (risco de duplicar); se insistir, fazer a guia à mão — se a faixa aparecer para a pessoa também, é chamado na Unimed |
 | `GUIA_NAO_GERADA` | Número da guia não capturado |
+| `GUIA_NAO_CONFIRMADA` | Depois do Finalizar o portal não mostrou "Operação realizada com sucesso" em 40s. A guia não vai para o CRM. A mensagem traz a faixa vermelha visível, se houver (ex.: "EXCEDEU O LIMITE DE SESSÕES DE PSICOTERAPIA", contatos do beneficiário). Conferir o paciente em Consulta Solicitações antes de repetir: se o portal gravou depois, repetir duplica |
+| `NUMERO_GUIA_NAO_CAPTURADO` | A tela de sucesso apareceu (a guia **existe** na Unimed), mas o número não foi lido. Não repetir: cadastrar no CRM à mão |
 
 ### Execução de Sessão
 | Código | Causa |

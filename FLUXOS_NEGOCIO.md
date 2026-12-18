@@ -44,7 +44,9 @@
 2. Menu principal → **Exames** → **Exames em aberto**.
 3. Campo **Data de atendimento**: apagar a data, deixar em branco.
 4. Campo **Nome do beneficiário**: digitar o nome do paciente.
-5. Clicar na **guia autorizada** correspondente ao paciente.
+5. Clicar na **guia autorizada** correspondente ao paciente — a guia escolhida no CRM, pelo número.
+   Se ela não estiver na lista, **não executar em outra guia do paciente**: parar e conferir no CRM
+   (decisão de 18/12/2026).
 6. Conferir as informações da guia:
    - Tipo de atendimento: **Outras terapias**
    - Regime de atendimento: **Ambulatorial**
@@ -66,7 +68,8 @@
 2. Menu principal → **Exames** → **Exames em aberto**.
 3. Campo **Data de atendimento**: apagar a data, deixar em branco.
 4. Campo **Nome do beneficiário**: digitar o nome do paciente.
-5. Clicar na **guia autorizada** correspondente ao paciente.
+5. Clicar na **guia autorizada** correspondente ao paciente — a escolhida no CRM, pelo número; se não
+   estiver na lista, não executar em outra guia (decisão de 18/12/2026).
    - Tipo de atendimento: **Outras terapias** → em intercâmbio este campo vem em branco
      ("Selecione") e é **obrigatório**: precisa ser selecionado como *03 - Outras Terapias*, senão o
      portal recusa a execução.

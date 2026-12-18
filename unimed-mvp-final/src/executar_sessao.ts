@@ -98,16 +98,9 @@ export async function executarSessao(
     const aberturaGuia = await buscarEAbrirGuia(
       page, dados.paciente.nome_completo, config.navegacaoTimeout, dados.guia?.codigo
     );
-    if (dados.guia?.codigo && !aberturaGuia.codigoConfere) {
-      // Nao interrompe: a guia foi aberta e a sessao vai ser executada. Mas a
-      // colaboradora escolheu uma guia especifica na tela, e o portal nao a
-      // tinha em exames em aberto — isso volta no resultado para o servidor
-      // registrar no job, em vez de morrer no log do robo.
-      logger.warn(
-        { codigoPedido: aberturaGuia.codigoPedido },
-        "guia pedida não estava em exames em aberto — executando a primeira da lista"
-      );
-    }
+    // Desde 18/12/2026 o buscarEAbrirGuia lança erro em vez de abrir outra
+    // guia, então aqui codigoConfere é sempre true. O campo continua no
+    // resultado porque PCs com o servidor antigo ainda o leem.
 
     // 4-5. Preparar execução (regime + validar sessões)
     logger.info("=== ETAPAS 4-5: PREPARAR EXECUÇÃO ===");
