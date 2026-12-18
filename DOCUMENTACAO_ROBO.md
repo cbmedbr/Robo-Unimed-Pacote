@@ -477,6 +477,24 @@ Layout da linha (confirmado em 21/08/2026 contra guias reais):
    - EM_ANALISE → carimba `updated_at` (registro de quando foi checada)
    - NAO_ENCONTRADA / ERRO → grava `erro_codigo` no job
 
+### Rede de segurança: guias aprovadas sem senha (desde 18/12/2026)
+
+No mesmo ciclo de 4h, antes das guias em análise, `conferirAprovadasSemSenha()` confere no portal os jobs
+**Unimed** `sucesso`/`APROVADO` **sem senha** dos **últimos 7 dias**. Foi esse o sintoma das guias que o robô
+gravou no CRM sem existirem na Unimed (número reservado em `#NR_GUIA`, ver Etapa 10).
+
+- Achou e está autorizada → completa a senha e limpa o aviso.
+- Não achou → `erro_codigo = GUIA_NAO_ENCONTRADA_NA_VERIFICACAO`, com aviso no `erro_mensagem` e no log.
+- No portal está em análise ou negada → `SITUACAO_DIVERGENTE_NA_VERIFICACAO`.
+- **Só avisa: não muda o status do job nem da guia.** O "não encontrada" ainda não foi validado o bastante
+  para tirar uma guia de circulação sozinho.
+- **Por que 7 dias:** o robô limpa o filtro de data de Consulta Solicitações por nomes de campo (`s_dt_ini`,
+  `s_dt_fim`) não confirmados no portal. Se não limpar, vale o padrão de um mês, e uma guia mais antiga
+  apareceria como "não encontrada" sem ser verdade. Isso também vale para as guias em análise antigas.
+- Job já avisado não é conferido de novo; `FALHA_NA_VERIFICACAO` é.
+- No CRM, o `erro_mensagem` aparece só como dica ao passar o mouse no selo do job. Um alerta visível exige
+  mudança no CRM.
+
 ### Armadilhas (aprendidas na marra)
 
 - **Nunca usar `html.includes(numeroGuia)` para saber se achou.** O número volta
@@ -536,6 +554,8 @@ Layout da linha (confirmado em 21/08/2026 contra guias reais):
 | `EXAMES_EM_ABERTO_NAO_ABRIU` | Cliquei em Exames em aberto e a tela de filtro não apareceu — em geral lentidão do portal; nada foi alterado |
 | `GUIA_NAO_ENCONTRADA` | (Execução) A guia escolhida no CRM não está em Exames em aberto para o paciente. Nada foi executado. A mensagem lista as guias que o portal mostra. Causas: guia que não existe na Unimed, vencida ou sem saldo, ou CRM com a guia errada |
 | `GUIA_NAO_INFORMADA` | (Execução) O CRM não mandou o número da guia. Nada foi executado |
+| `GUIA_NAO_ENCONTRADA_NA_VERIFICACAO` | (Checagem de 4h) A guia não aparece em Consulta Solicitações. Em guia aprovada sem senha: provável guia que nunca existiu na Unimed. Só aviso; nada muda de status |
+| `SITUACAO_DIVERGENTE_NA_VERIFICACAO` | (Checagem de 4h) Guia ativa no CRM, mas em análise ou negada no portal. Só aviso |
 | `INDICACAO_CLINICA_AUSENTE` | Indicação clínica vazia ou campo ausente — obrigatória para "Outras Terapias" |
 | `CID_SEM_DESCRICAO` | CID do job não está na tabela `cids`, então não há descrição para montar a indicação clínica (falha no servidor, antes do robô) |
 | `PROCEDIMENTO_INVALIDO` | Código inválido |

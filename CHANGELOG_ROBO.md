@@ -6,6 +6,15 @@
 
 ## 18/12/2026
 
+### Checagem de 4h confere as guias aprovadas sem senha
+**Arquivos:** `servidor-local/src/verificador.ts`, `DOCUMENTACAO_ROBO.md`
+- Rede de segurança para as guias fantasmas: os jobs Unimed aprovados sem senha dos últimos 7 dias são procurados
+  em Consulta Solicitações. Não achou → `GUIA_NAO_ENCONTRADA_NA_VERIFICACAO`. Em análise ou negada no portal →
+  `SITUACAO_DIVERGENTE_NA_VERIFICACAO`. Achou → completa a senha.
+- Só avisa (job e log); não muda status de job nem de guia.
+- Na primeira rodada deve conferir 10 guias, entre elas as duas do caso de 17 e 18/12, que sabemos não existir. Se elas
+  saírem como "não encontrada", é a validação real da checagem.
+
 ### Unimed: execução não usa mais outra guia do paciente
 **Arquivos:** `unimed-mvp-final/src/execucao/buscar_e_abrir_guia.ts`, `unimed-mvp-final/src/executar_sessao.ts`,
 `DOCUMENTACAO_ROBO.md`, `FLUXOS_NEGOCIO.md`
