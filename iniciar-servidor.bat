@@ -54,6 +54,78 @@ if exist "%RAIZ%.git" (
     del /s /q "%RAIZ%.git\desktop.ini" >nul 2>&1
 )
 
+rem ---------------------------------------------------------------------
+rem O codigo desta pasta esta atualizado?
+rem
+rem O iniciar.bat roda "git pull" e segue em frente mesmo quando ele falha.
+rem Em 18/12/2026 um PC foi aberto a tarde e continuou com a versao velha
+rem (recusava o codigo ABA novo) sem ninguem perceber. Aqui confere de novo:
+rem busca a versao do GitHub e, se esta pasta nao tem essa versao, NAO abre.
+rem O pull nao e refeito aqui porque reescreveria este arquivo enquanto ele
+rem roda (ver comentario no iniciar.bat).
+rem ---------------------------------------------------------------------
+where git >nul 2>&1
+if errorlevel 1 (
+    echo.
+    echo ============================================================
+    echo   ERRO: o git nao esta instalado neste computador
+    echo ============================================================
+    echo Sem ele o robo nunca se atualiza. Instale o Git for Windows
+    echo em https://git-scm.com e abra o iniciar.bat de novo.
+    goto :erro
+)
+
+git -C "%RAIZ%." rev-parse --git-dir >nul 2>&1
+if errorlevel 1 (
+    echo.
+    echo ============================================================
+    echo   ERRO: esta pasta do robo nao se atualiza sozinha
+    echo ============================================================
+    echo Pasta: !RAIZ!
+    echo Ela foi copiada, e nao baixada do GitHub, entao o iniciar.bat
+    echo nao consegue trazer as correcoes. Tire um print desta tela e
+    echo mande para o responsavel pelo robo.
+    goto :erro
+)
+
+git -C "%RAIZ%." fetch -q origin main
+if errorlevel 1 (
+    echo.
+    echo ============================================================
+    echo   AVISO: nao consegui conferir se o robo esta atualizado
+    echo ============================================================
+    echo O GitHub nao respondeu. Confira a internet deste computador.
+    echo O robo vai abrir com a versao que ja esta nesta pasta.
+    echo Se a internet estiver ok e este aviso continuar, mande um
+    echo print para o responsavel pelo robo.
+    echo.
+    pause
+    goto :versao_ok
+)
+
+git -C "%RAIZ%." merge-base --is-ancestor FETCH_HEAD HEAD
+if errorlevel 1 (
+    echo.
+    echo ============================================================
+    echo   ERRO: O ROBO NAO SE ATUALIZOU - ele nao vai abrir
+    echo ============================================================
+    echo.
+    echo Existe uma versao nova do robo, mas a atualizacao desta pasta
+    echo falhou. Abrir a versao velha pode repetir erros ja corrigidos.
+    echo.
+    echo 1. Feche esta janela e abra o iniciar.bat de novo. Algumas
+    echo    causas sao corrigidas sozinhas na primeira tentativa.
+    echo 2. Se esta mensagem aparecer de novo, role a janela ate o
+    echo    topo, tire um print do que aparece logo abaixo de
+    echo    "Atualizando codigo do robo..." e mande para o responsavel.
+    echo.
+    echo Pasta: !RAIZ!
+    echo Arquivos alterados nesta pasta:
+    git -C "%RAIZ%." status --short --untracked-files=no
+    goto :erro
+)
+:versao_ok
+
 if not exist "%RAIZ%servidor-local\.env" (
     echo.
     echo ERRO: o arquivo servidor-local\.env nao existe.

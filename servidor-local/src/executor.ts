@@ -14,6 +14,7 @@ import os from "node:os";
 import { fileURLToPath } from "node:url";
 import { config } from "./config.js";
 import { supabase } from "./supabase.js";
+import { versaoCodigo } from "./versao.js";
 import type { UnimedJob, InputAutorizacaoRobo, ResultadoRobo } from "./types.js";
 import { operadoraDoJob, COMANDO_POR_OPERADORA, type Operadora } from "./operadora.js";
 import { jobParaInputScSaude, ErroPreparoScSaude } from "./scsaude-job.js";
@@ -310,7 +311,8 @@ export async function executarJob(jobId: string): Promise<void> {
   }
 
   // 2. Marca como executando (UPDATE atômico com WHERE status=pendente)
-  const workerId = `local-${process.pid}`;
+  // O commit no worker_id mostra, pelo Supabase, que versão atendeu o pedido (ver versao.ts).
+  const workerId = `local-${process.pid}@${versaoCodigo.commit}`;
   const agora = new Date().toISOString();
   const { data: jobBloqueado, error: lockErr } = await supabase
     .from("unimed_aprovacao_jobs")
