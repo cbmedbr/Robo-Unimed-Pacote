@@ -4,6 +4,22 @@
 
 ---
 
+## 19/12/2026
+
+### Robô não abre mais com a versão velha sem avisar
+**Arquivos:** `iniciar-servidor.bat`, `servidor-local/src/versao.ts`, `servidor-local/src/index.ts`,
+`servidor-local/src/executor.ts`, `DOCUMENTACAO_ROBO.md`
+- Em 18/12/2026 um PC foi reaberto à tarde e continuou recusando o código ABA novo: o `git pull` do
+  `iniciar.bat` não atualizou a pasta, e o `iniciar.bat` segue em frente quando o pull falha.
+- O `iniciar-servidor.bat` agora confere com o GitHub se a pasta tem a versão atual. Se não tem, ou se a pasta
+  não é clone git, não abre e diz o que fazer. Se o GitHub não responde, avisa e abre.
+- O commit em uso aparece na janela do servidor, no `/health` e no `worker_id` dos jobs de autorização
+  (`local-<pid>@<commit>`).
+- O `iniciar.bat` não foi tocado: ele precisa continuar mínimo (ver comentário nele).
+- Testado com clones temporários: pasta atualizada, atrasada, atrasada com arquivo alterado, cópia sem git,
+  GitHub fora do ar e branch à frente da main. O `.bat` completo rodou até o `npm run dev`.
+- **Limite:** um PC que já não consegue atualizar só recebe a trava depois de consertado à mão.
+
 ## 18/12/2026
 
 ### Checagem de 4h confere as guias aprovadas sem senha

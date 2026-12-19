@@ -25,6 +25,7 @@ import { executarJob } from "./executor.js";
 import { executarSessaoJob, type DadosExecucaoSessao } from "./executor-sessao.js";
 import { verificarJobsEmAnalise, verificarUmaGuia } from "./verificador.js";
 import { enfileirarGeap, geapOcupado } from "./geap-executor.js";
+import { versaoCodigo, versaoTexto } from "./versao.js";
 
 const app = express();
 
@@ -108,6 +109,7 @@ app.get("/health", (_req, res) => {
   res.json({
     ok: true,
     versao: "1.0.0",
+    codigo: versaoCodigo,
     pid: process.pid,
     jobs_em_execucao: jobsEmExecucao.size,
     sessoes_em_execucao: sessoesEmExecucao.size,
@@ -388,6 +390,7 @@ const server = app.listen(config.port, () => {
   console.log(`  🤖 Robô Unimed — Servidor Local`);
   console.log("===========================================");
   console.log(`  Servidor escutando em http://localhost:${config.port}`);
+  console.log(`  Versão do código: ${versaoTexto()}`);
   console.log(`  PID: ${process.pid}`);
   console.log(`  Caminho do robô: ${config.roboCaminho}`);
   console.log(`  Headless: ${config.roboHeadless ? "SIM" : "NÃO (visível)"}`);

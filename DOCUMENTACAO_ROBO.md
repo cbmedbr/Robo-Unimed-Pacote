@@ -19,6 +19,22 @@ O sistema é dividido em dois projetos Node.js independentes:
 - Cria jobs no Supabase
 - Spawna o robô como **subprocesso** (cada job = 1 processo Chrome isolado)
 - Parsea o resultado do stdout do subprocesso
+- **Atualização (19/12/2026):** o `iniciar.bat` roda `git pull origin main` e chama o `iniciar-servidor.bat`.
+  O pull pode falhar sem aviso (o `iniciar.bat` segue em frente). Por isso o `iniciar-servidor.bat` busca de novo
+  a versão do GitHub (`git fetch origin main`) e confere se a pasta a contém (`git merge-base --is-ancestor
+  FETCH_HEAD HEAD`). O pull não é refeito ali porque reescreveria o próprio `.bat` em execução.
+  - Pasta sem a versão do GitHub → **não abre** e mostra o que fazer, com os arquivos alterados na pasta.
+  - Pasta que não é clone git, ou PC sem git → **não abre** (essa pasta nunca receberia correções).
+  - GitHub não respondeu (sem internet) → aviso com pausa e **abre** com a versão que já está na pasta.
+  - Branch à frente da main (contém a main) → abre normalmente.
+  - Motivo: em 18/12/2026 um PC foi reaberto à tarde e continuou com a versão de antes do #24, recusando o
+    código ABA novo, sem ninguém perceber.
+  - **Limite:** a trava chega ao PC pelo próprio `git pull`. Um PC que não está conseguindo atualizar só
+    recebe a trava depois de consertado à mão.
+- **Versão visível (19/12/2026, `versao.ts`):** o commit em uso (`git log -1`) aparece na janela do servidor
+  ("Versão do código"), no `GET /health` (campo `codigo: {commit, data}`) e no `worker_id` dos jobs de
+  autorização (`local-<pid>@<commit>`), para saber pelo Supabase qual versão atendeu cada pedido. Fora de um
+  clone git, a versão é `desconhecida` e o servidor sobe mesmo assim.
 
 ### `unimed-mvp-final/` — Robô (Playwright)
 - Automação de browser via Playwright
@@ -685,7 +701,8 @@ para **calcular a quantidade**, só não entram mais no texto.
 
 ### Health check
 - CRM faz polling em `GET localhost:9876/health`
-- Retorna `{ ok: true }` se servidor está rodando
+- Retorna `{ ok: true }` se servidor está rodando. O CRM só lê `ok`.
+- Desde 19/12/2026 também traz `codigo: {commit, data}`, a versão do código daquele PC.
 
 ---
 
@@ -785,6 +802,7 @@ para **calcular a quantidade**, só não entram mais no texto.
 | `verificador.ts` | Lógica do cron de verificação |
 | `types.ts` | Tipos do servidor |
 | `config.ts` | Leitura de .env |
+| `versao.ts` | Commit em uso, para a janela, o `/health` e o `worker_id` |
 | `supabase.ts` | Cliente Supabase |
 
 ## 10. Robô Casacaresc (portal Benner Conecta)
