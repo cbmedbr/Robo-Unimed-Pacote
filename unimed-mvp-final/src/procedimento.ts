@@ -2,6 +2,7 @@ import { Page } from "playwright";
 import { InputAutorizacao, Config } from "./types";
 import { logger } from "./utils/logger";
 import { CODIGO_ABA_NOVO } from "./utils/codigoAba";
+import { garantirItemGenerico } from "./item_generico";
 
 /**
  * Preenche a linha de procedimento na tabela "Procedimentos e Itens Assistenciais Solicitados".
@@ -119,4 +120,8 @@ export async function preencherProcedimento(
   if (temDuplicidade) {
     logger.warn("portal exibiu aviso de duplicidade do procedimento — continuando");
   }
+
+  // Código cadastrado no SGU como item genérico (o ABA novo é): o portal pede
+  // "Ds. Genérico" e "Vl. Genérico" na linha. Sem eles recusa a finalização (21/12/2026).
+  await garantirItemGenerico(page, input.procedimento.codigo);
 }

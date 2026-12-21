@@ -5,6 +5,7 @@ import { capturarScreenshot } from "./utils/screenshot";
 import { preencherMedicoSolicitante } from "./medico";
 import { lerIndicacaoClinica, preencherIndicacaoClinica } from "./indicacao_clinica";
 import { renovacaoEhDoMesSeguinte } from "./utils/ciclo";
+import { garantirItemGenerico } from "./item_generico";
 
 /** Seletores do campo "Nome do profissional solicitante", na ordem em que o SGU já apareceu. */
 const SELETORES_SOLICITANTE = [
@@ -237,6 +238,8 @@ export async function finalizarGuia(
   // o clique. É precaução barata, não conserto de bug conhecido.
   await garantirSolicitantePreenchido(page, config, input);
   await garantirIndicacaoClinicaPreenchida(page, input);
+  // Item genérico (código ABA novo): mesma precaução, os campos ficam no bloco que o SGU recarrega.
+  await garantirItemGenerico(page, input.procedimento.codigo);
 
   // Clica "Finalizar e Gerar guia"
   logger.info("clicando 'Finalizar e Gerar guia'");

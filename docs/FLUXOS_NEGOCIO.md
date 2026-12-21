@@ -135,6 +135,9 @@
 
 ### 3.7 Procedimentos solicitados
 21. Informar o **código do procedimento** conforme o pedido médico. ABA: ver o invariante 10.
+    O código ABA novo (`2250005286`) é **item genérico** no portal: depois do código aparecem dois campos
+    obrigatórios na linha. Preencher **Ds. Genérico = `TerapiaABA`** e **Vl. Genérico = `0,01`** (definido
+    pelo responsável em 21/12/2026, a partir de uma guia feita à mão). Sem eles o portal não cria a guia.
 22. **Quantidade de sessões: a que o CRM calcular.** Até 22/09/2026 eram sempre 5, e quem atende 2×
     por semana recebia autorização para metade das sessões que usa. Agora o CRM conta as sessões que
     exigem guia entre hoje e o fim da validade, por **(paciente, tipo de procedimento, psicólogo
