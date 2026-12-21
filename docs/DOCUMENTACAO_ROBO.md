@@ -246,6 +246,22 @@ CRM (migration 306), que devolve o motivo em texto ou NULL:
 - Aguarda descrição esperada (ex: "SESSAO DE PSICOTERAPIA")
 - Código ABA novo (`2250005286`): se `#DS_ITEM_1` continuar vazio, o portal não reconheceu o código e o robô
   **para** com `PROCEDIMENTO_INVALIDO`, sem gerar guia. Nos outros códigos isso segue sendo só aviso no log.
+- **Item genérico (21/12/2026, `item_generico.ts`).** Alguns códigos são cadastrados no SGU como item genérico. O
+  código ABA novo é; o antigo não era. Para eles o portal mostra na linha `#DS_ITEM_GENERICO_1` ("Ds. Genérico",
+  até 80 caracteres) e `#VL_ITEM_GENERICO_1` ("Vl. Genérico", decimal). Para os outros códigos, esses campos
+  ficam ocultos e desabilitados. Sem eles, o portal recusa a finalização com "O valor do campo Descrição do
+  item genérico é obrigatório." Foi o que aconteceu com os 3 primeiros pedidos com o código novo, em 21/12.
+  - Valores por código em `ITEM_GENERICO_POR_CODIGO`: `2250005286` → `TerapiaABA` e `0,01`, decisão do responsável.
+  - `garantirItemGenerico()` roda depois do Atualizar e de novo na última conferência antes de Finalizar.
+    Ela é idempotente.
+  - Campos ocultos: não faz nada.
+  - Campos visíveis para um código sem regra: `ITEM_GENERICO_SEM_REGRA`. O robô não inventa texto.
+  - Não conseguiu digitar, ou o valor não ficou como pedido: `ITEM_GENERICO_NAO_PREENCHIDO`.
+  - O valor é digitado como `0,01` e conferido pelos dígitos. Se uma máscara do campo o alterar, tenta só com os
+    dígitos (`001`).
+  - **Testado em tela simulada, ainda não no portal.** Os ids vêm do HTML real do formulário
+    (`dump-finalizacao.html`, onde aparecem desabilitados). Não se sabe ainda se a **execução** de uma guia
+    desse código também pede esses campos.
 
 **A quantidade vem pronta do CRM e o robô não a recalcula.** Desde 22/09/2026 ela varia
 (5, 9, 13…) em vez de ser sempre 5: o CRM conta as sessões que exigem guia até o fim da
@@ -593,6 +609,8 @@ gravou no CRM sem existirem na Unimed (número reservado em `#NR_GUIA`, ver Etap
 | `INDICACAO_CLINICA_AUSENTE` | Indicação clínica vazia ou campo ausente — obrigatória para "Outras Terapias" |
 | `CID_SEM_DESCRICAO` | CID do job não está na tabela `cids`, então não há descrição para montar a indicação clínica (falha no servidor, antes do robô) |
 | `PROCEDIMENTO_INVALIDO` | Código inválido |
+| `ITEM_GENERICO_SEM_REGRA` | O portal pede Ds./Vl. Genérico para um código que não está em `ITEM_GENERICO_POR_CODIGO`. Nada foi criado; fazer à mão e cadastrar os valores |
+| `ITEM_GENERICO_NAO_PREENCHIDO` | Não consegui digitar Ds./Vl. Genérico, ou o valor não ficou como pedido. Nada foi criado |
 
 ### Anexo
 | Código | Causa |
@@ -790,6 +808,7 @@ para **calcular a quantidade**, só não entram mais no texto.
 | `beneficiario.ts` | Navegação + cadastro beneficiário (LOCAL/INTERCAMBIO) |
 | `medico.ts` | Busca/cadastro de médico solicitante |
 | `procedimento.ts` | Preenchimento do procedimento |
+| `item_generico.ts` | Ds./Vl. Genérico dos códigos que o SGU trata como item genérico (ABA novo) |
 | `anexo.ts` | Upload do pedido médico |
 | `finalizar.ts` | Finalização da guia + captura do número |
 | `login.ts` | Login no portal |

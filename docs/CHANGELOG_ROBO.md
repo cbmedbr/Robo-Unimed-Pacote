@@ -6,6 +6,19 @@
 
 ## 21/12/2026
 
+### Unimed: código ABA novo preenche "Ds. Genérico" e "Vl. Genérico"
+**Arquivos:** `unimed-mvp-final/src/item_generico.ts` (novo), `procedimento.ts`, `finalizar.ts`, `types.ts`,
+`autorizacao.ts`, `docs/FLUXOS_NEGOCIO.md`, `docs/DOCUMENTACAO_ROBO.md`
+- Os 3 primeiros pedidos com `2250005286`, em 21/12, foram recusados no fim pelo portal: "O valor do campo Descrição
+  do item genérico é obrigatório." O código novo é item genérico no SGU e pede dois campos que o antigo não pedia.
+  Nenhuma guia foi criada.
+- O robô agora preenche `TerapiaABA` e `0,01`, valores definidos pelo responsável a partir de uma guia feita à mão.
+  Faz isso depois do Atualizar e de novo antes de Finalizar.
+- Código genérico sem valores cadastrados → `ITEM_GENERICO_SEM_REGRA`. Falha ao digitar →
+  `ITEM_GENERICO_NAO_PREENCHIDO`. Nos dois casos, antes de Finalizar.
+- Testado em tela simulada (8 casos), **não no portal**. Ainda não se sabe se a execução da guia pede esses campos.
+
+
 ### Pasta principal organizada em subpastas
 **Arquivos:** todos os scripts e documentos da raiz, `servidor-local/src/senha-versao.ts`, comentários que citam
 documentos, `docs/DOCUMENTACAO_ROBO.md`, `docs/LEIA-ME.txt`, `.claude/CLAUDE.md`
