@@ -1,7 +1,8 @@
 @echo off
 setlocal EnableDelayedExpansion
 
-set "RAIZ=%~dp0"
+rem Este arquivo fica em sistema\. RAIZ e a pasta principal do robo.
+for %%I in ("%~dp0..") do set "RAIZ=%%~fI\"
 
 title Robo de Guias - Unimed, SC Saude, Casacaresc
 echo ============================================================
@@ -19,7 +20,7 @@ where node >nul 2>&1
 if errorlevel 1 (
     echo.
     echo ERRO: Node.js nao esta instalado neste computador.
-    echo Baixe em https://nodejs.org e instale, depois rode o instalar.bat.
+    echo Baixe em https://nodejs.org e instale, depois rode o ferramentas\instalar.bat.
     goto :erro
 )
 
@@ -32,7 +33,7 @@ if not exist "%RAIZ%servidor-local\node_modules\tsx\dist\cli.mjs" (
     echo.
     echo Feche esta janela e rode, nesta pasta:
     echo   Remove-Item servidor-local\node_modules -Recurse -Force
-    echo   instalar.bat
+    echo   ferramentas\instalar.bat
     goto :erro
 )
 
@@ -43,7 +44,7 @@ if not exist "%RAIZ%unimed-mvp-final\node_modules\playwright\index.js" (
     echo.
     echo Feche esta janela e rode, nesta pasta:
     echo   Remove-Item unimed-mvp-final\node_modules -Recurse -Force
-    echo   instalar.bat
+    echo   ferramentas\instalar.bat
     goto :erro
 )
 
@@ -129,7 +130,7 @@ if errorlevel 1 (
 if not exist "%RAIZ%servidor-local\.env" (
     echo.
     echo ERRO: o arquivo servidor-local\.env nao existe.
-    echo Feche esta janela e rode o instalar.bat para configurar as credenciais.
+    echo Feche esta janela e rode o ferramentas\instalar.bat para configurar as credenciais.
     goto :erro
 )
 
@@ -141,7 +142,7 @@ for %%F in ("%RAIZ%servidor-local\.env" "%RAIZ%unimed-mvp-final\.env") do (
     if exist %%F (
         findstr /r /b /c:"GEAP_SENHA *=" %%F >nul 2>&1 || (
             >>%%F echo.
-            >>%%F echo # Senha do portal GEAP: coloque entre as aspas. Ou rode configurar-geap.bat
+            >>%%F echo # Senha do portal GEAP: coloque entre as aspas. Ou rode ferramentas\configurar-geap.bat
             >>%%F echo GEAP_SENHA=""
             echo Campo GEAP_SENHA criado em %%F - complete com a senha da GEAP.
         )
@@ -155,10 +156,18 @@ rem SENHA_VERSAO.txt vem do GitHub e muda quando a senha do portal e
 rem trocada. .senha-versao fica so neste PC e guarda a ultima versao ja
 rem aplicada aqui. Se os dois diferem, pede a senha antes de iniciar.
 rem ---------------------------------------------------------------------
+rem Ate 21/12/2026 o .senha-versao ficava na pasta principal. Passa para
+rem sistema\ sem perder a versao ja aplicada: sem isto, cada PC pediria a
+rem senha de novo no primeiro inicio depois da atualizacao.
+if exist "%RAIZ%.senha-versao" (
+    if not exist "%RAIZ%sistema\.senha-versao" move /y "%RAIZ%.senha-versao" "%RAIZ%sistema\.senha-versao" >nul
+    if exist "%RAIZ%.senha-versao" del /q "%RAIZ%.senha-versao" >nul 2>&1
+)
+
 set "VERSAO_REPO="
 set "VERSAO_LOCAL="
-if exist "%RAIZ%SENHA_VERSAO.txt" set /p VERSAO_REPO=<"%RAIZ%SENHA_VERSAO.txt"
-if exist "%RAIZ%.senha-versao" set /p VERSAO_LOCAL=<"%RAIZ%.senha-versao"
+if exist "%RAIZ%sistema\SENHA_VERSAO.txt" set /p VERSAO_REPO=<"%RAIZ%sistema\SENHA_VERSAO.txt"
+if exist "%RAIZ%sistema\.senha-versao" set /p VERSAO_LOCAL=<"%RAIZ%sistema\.senha-versao"
 
 if not defined VERSAO_REPO goto :iniciar
 if "!VERSAO_REPO!"=="!VERSAO_LOCAL!" goto :iniciar
@@ -175,7 +184,7 @@ echo Se voce nao tem a senha, feche esta janela e peca ao
 echo responsavel pelo robo.
 echo.
 
-powershell -NoProfile -ExecutionPolicy Bypass -File "%RAIZ%trocar-senha.ps1" -Raiz "%RAIZ%."
+powershell -NoProfile -ExecutionPolicy Bypass -File "%RAIZ%sistema\trocar-senha.ps1" -Raiz "%RAIZ%."
 if errorlevel 1 (
     echo.
     echo ============================================================

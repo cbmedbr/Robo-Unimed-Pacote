@@ -14,7 +14,7 @@
 //   pessoa, com a senha dela. Se o script falhar, sobra um Chrome normal.
 //
 // COMO USAR
-//   observar-scsaude.bat   (ou: npx ts-node -T observar-scsaude.ts)
+//   ferramentas\observar-scsaude.bat   (ou: npx ts-node -T observar-scsaude.ts)
 //   Faça UMA autorização do começo ao fim, sem pressa.
 //   Ao terminar, feche a janela do Chrome.
 //

@@ -19,7 +19,7 @@ O sistema é dividido em dois projetos Node.js independentes:
 - Cria jobs no Supabase
 - Spawna o robô como **subprocesso** (cada job = 1 processo Chrome isolado)
 - Parsea o resultado do stdout do subprocesso
-- **Atualização (19/12/2026):** o `iniciar.bat` roda `git pull origin main` e chama o `iniciar-servidor.bat`.
+- **Atualização (19/12/2026):** o `iniciar.bat` roda `git pull origin main` e chama o `sistema/iniciar-servidor.bat`.
   O pull pode falhar sem aviso (o `iniciar.bat` segue em frente). Por isso o `iniciar-servidor.bat` busca de novo
   a versão do GitHub (`git fetch origin main`) e confere se a pasta a contém (`git merge-base --is-ancestor
   FETCH_HEAD HEAD`). O pull não é refeito ali porque reescreveria o próprio `.bat` em execução.
@@ -35,6 +35,24 @@ O sistema é dividido em dois projetos Node.js independentes:
   ("Versão do código"), no `GET /health` (campo `codigo: {commit, data}`) e no `worker_id` dos jobs de
   autorização (`local-<pid>@<commit>`), para saber pelo Supabase qual versão atendeu cada pedido. Fora de um
   clone git, a versão é `desconhecida` e o servidor sobe mesmo assim.
+
+### Pasta principal (organizada em 21/12/2026)
+Na pasta principal ficam só os dois arquivos que a equipe abre: `iniciar.bat` e `trocar-senha.bat`. O resto:
+- `sistema/` — partida, não se abre à mão: `iniciar-servidor.bat` (chamado pela última linha do `iniciar.bat`),
+  `trocar-senha.ps1`, `SENHA_VERSAO.txt` e o `.senha-versao` local de cada PC.
+- `ferramentas/` — scripts rodados à mão: `instalar.bat`, `configurar-geap`, `configurar-scsaude`,
+  `observar-scsaude`, `disparar-pendentes.ps1` (avulso de 03/09/2026).
+- `docs/` — esta documentação, o SOP, o changelog, o `SCSAUDE_PORTAL.md` e o `LEIA-ME.txt`.
+- `.claude/CLAUDE.md` — instruções para o agente.
+- `.gitignore` e `.gitattributes` têm de ficar na raiz: o git só os lê ali.
+
+Os scripts de `sistema/` e `ferramentas/` calculam a raiz como a pasta de cima
+(`for %%I in ("%~dp0..") do set "RAIZ=%%~fI\"` nos `.bat`, `Split-Path` duas vezes nos `.ps1`).
+
+Transição: até 21/12/2026 o `.senha-versao` ficava na raiz. O `iniciar-servidor.bat` o move para `sistema\` no
+primeiro início, e o `senha-versao.ts` ainda lê o antigo como reserva. Sem isso, cada PC pediria a senha de novo.
+A mudança do `iniciar.bat` foi só na última linha (`call "%~dp0sistema\iniciar-servidor.bat"`), com os bytes
+anteriores idênticos: o `cmd` relê o arquivo pela posição depois do `git pull` e cai exatamente na linha nova.
 
 ### `unimed-mvp-final/` — Robô (Playwright)
 - Automação de browser via Playwright
@@ -837,7 +855,7 @@ Robô **Python + Playwright** em `robo-casacaresc/`, disparado pelo mesmo servid
   devolve sucesso com `observacao` pedindo conferência do comprovante.
 - **Guia no CRM:** `codigo_guia` = número lido, `sessoes_autorizadas` = Qtde. Aut. lida (senão a pedida),
   `data_emissao` = data da autorização lida (senão hoje), `data_validade` = validade lida (senão +60 dias).
-- **Preparo por PC:** `iniciar-servidor.bat` chama `robo-casacaresc/preparar.bat` (pip install e
+- **Preparo por PC:** `sistema/iniciar-servidor.bat` chama `robo-casacaresc/preparar.bat` (pip install e
   senha uma vez, em `robo-casacaresc/.env`). Nunca bloqueia o servidor. Sem `.env`, o job falha com
   `CASACARESC_SEM_SENHA`.
 
@@ -905,11 +923,11 @@ impresso e são ajustados no modo ensaio (abaixo).
 
 ### 11.1b Ligar a GEAP num computador (08/12/2026)
 
-Rodar `configurar-geap.bat` na pasta do robô e digitar a senha do portal GEAP (duas vezes). Ele grava
+Rodar `ferramentas\configurar-geap.bat` (dentro da pasta do robô) e digitar a senha do portal GEAP (duas vezes). Ele grava
 `GEAP_SENHA="..."` nos dois `.env` (aspas por causa do "#"; UTF-8 sem BOM). Depois, fechar a janela preta e
 abrir o `iniciar.bat`. O código de acesso (20055633) é fixo no robô. A senha nunca vai para o GitHub.
 
-A atualização (`git pull`) nunca mexe no `.env`. Por isso o `iniciar-servidor.bat`, a cada início, acrescenta
+A atualização (`git pull`) nunca mexe no `.env`. Por isso o `sistema/iniciar-servidor.bat`, a cada início, acrescenta
 `GEAP_SENHA=""` (com um comentário acima) em cada `.env` que ainda não tem a linha: basta abrir o arquivo e pôr a
 senha entre as aspas. Linha já existente não é tocada.
 
