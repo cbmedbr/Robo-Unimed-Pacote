@@ -1,8 +1,9 @@
 // senha-versao.ts — impede o servidor de subir com a senha do portal desatualizada
 //
 // Como funciona:
-//   SENHA_VERSAO.txt  → versionado no GitHub, muda quando a senha do portal é trocada
-//   .senha-versao     → só existe neste PC, gravado pelo trocar-senha.ps1
+//   sistema/SENHA_VERSAO.txt → versionado no GitHub, muda quando a senha do portal é trocada
+//   sistema/.senha-versao    → só existe neste PC, gravado pelo trocar-senha.ps1
+//   (até 21/12/2026 os dois ficavam na pasta principal; o .senha-versao antigo ainda é lido)
 //
 // Normalmente quem faz essa checagem é o `iniciar-servidor.bat`, que pede a
 // senha antes de subir o servidor. Esta função é a rede de segurança para o
@@ -34,13 +35,14 @@ export function verificarVersaoSenha(): void {
     console.log("[inicio] SOMENTE_GEAP=true: checagem da versão da senha da Unimed pulada neste PC.");
     return;
   }
-  const esperada = lerArquivo(path.join(RAIZ, "SENHA_VERSAO.txt"));
+  const esperada = lerArquivo(path.join(RAIZ, "sistema", "SENHA_VERSAO.txt"));
 
   // Sem o arquivo de controle não há o que verificar (ex: servidor rodando
   // fora da pasta do repositório).
   if (!esperada) return;
 
-  const aplicada = lerArquivo(path.join(RAIZ, ".senha-versao"));
+  const aplicada =
+    lerArquivo(path.join(RAIZ, "sistema", ".senha-versao")) || lerArquivo(path.join(RAIZ, ".senha-versao"));
   if (aplicada === esperada) return;
 
   console.error("");

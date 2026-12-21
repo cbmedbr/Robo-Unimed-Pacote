@@ -15,7 +15,8 @@ param(
 
 $ErrorActionPreference = "Stop"
 
-if (-not $Raiz) { $Raiz = Split-Path -Parent $MyInvocation.MyCommand.Path }
+# Este script fica em ferramentas\; a raiz do robo e a pasta de cima.
+if (-not $Raiz) { $Raiz = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path) }
 $Raiz = (Resolve-Path -LiteralPath $Raiz).Path
 
 function Gravar-Env {
@@ -47,7 +48,7 @@ $alvos = @(
 if (@($alvos | Where-Object { Test-Path $_ }).Count -eq 0) {
     Write-Host ""
     Write-Host "ERRO: nenhum arquivo .env encontrado neste PC." -ForegroundColor Red
-    Write-Host "Rode o instalar.bat primeiro."
+    Write-Host "Rode o ferramentas\instalar.bat primeiro."
     Write-Host ""
     exit 1
 }

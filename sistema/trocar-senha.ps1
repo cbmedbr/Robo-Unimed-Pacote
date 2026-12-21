@@ -12,7 +12,8 @@ param(
 
 $ErrorActionPreference = "Stop"
 
-if (-not $Raiz) { $Raiz = Split-Path -Parent $MyInvocation.MyCommand.Path }
+# Este script fica em sistema\; a raiz do robo e a pasta de cima.
+if (-not $Raiz) { $Raiz = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path) }
 $Raiz = (Resolve-Path -LiteralPath $Raiz).Path
 
 function Atualizar-Env {
@@ -52,7 +53,7 @@ if ($existentes.Count -eq 0) {
     Write-Host "ERRO: nenhum arquivo .env encontrado em:" -ForegroundColor Red
     $alvos | ForEach-Object { Write-Host "  $_" }
     Write-Host ""
-    Write-Host "Este PC ainda nao foi configurado. Rode o instalar.bat primeiro."
+    Write-Host "Este PC ainda nao foi configurado. Rode o ferramentas\instalar.bat primeiro."
     exit 1
 }
 
@@ -96,13 +97,15 @@ foreach ($alvo in $alvos) {
 
 # Marca neste PC qual versao de senha ja foi aplicada, para o iniciar.bat
 # nao pedir de novo toda vez. O arquivo fica fora do controle de versao.
-$arquivoVersao = Join-Path $Raiz "SENHA_VERSAO.txt"
+$arquivoVersao = Join-Path $Raiz "sistema\SENHA_VERSAO.txt"
 if (Test-Path $arquivoVersao) {
     $versao = (Get-Content -LiteralPath $arquivoVersao -TotalCount 1)
     if ($null -ne $versao) { $versao = $versao.Trim() }
     if ($versao) {
         $utf8SemBom = New-Object System.Text.UTF8Encoding($false)
-        [System.IO.File]::WriteAllText((Join-Path $Raiz ".senha-versao"), $versao, $utf8SemBom)
+        [System.IO.File]::WriteAllText((Join-Path $Raiz "sistema\.senha-versao"), $versao, $utf8SemBom)
+        # Ate 21/12/2026 o arquivo ficava na pasta principal.
+        Remove-Item -LiteralPath (Join-Path $Raiz ".senha-versao") -Force -ErrorAction SilentlyContinue
     }
 }
 

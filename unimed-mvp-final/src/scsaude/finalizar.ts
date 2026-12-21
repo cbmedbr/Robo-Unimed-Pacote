@@ -206,7 +206,7 @@ export async function solicitarEGerarGuia(
 /**
  * Situacoes que o portal pode mostrar depois que a solicitacao foi enviada.
  *
- * Os rotulos saem do filtro de situacao do portal (SCSAUDE_PORTAL.md, secao 6).
+ * Os rotulos saem do filtro de situacao do portal (docs/SCSAUDE_PORTAL.md, secao 6).
  * Quatro deles **nao sao espera**: a guia parou porque falta alguma coisa do
  * nosso lado. Eles vao para conferencia humana igual a analise, mas com texto
  * dizendo o que fazer — tratar tudo como "em analise" faria a clinica esperar
@@ -237,7 +237,7 @@ const PENDENCIAS: { regex: RegExp; oQueFazer: string }[] = [
  *
  * **Por que o botao entra na conta:** o texto "Em analise" sozinho nao serve
  * de marcador. Antes de enviar, a tela e o formulario, que tem *Solicitar
- * Autorizacao*; na guia em analise esse botao some (SCSAUDE_PORTAL.md, 13.3).
+ * Autorizacao*; na guia em analise esse botao some (docs/SCSAUDE_PORTAL.md, 13.3).
  * Exigir a ausencia dele evita dar a guia por enviada enquanto a pessoa ainda
  * esta conferindo.
  */
@@ -281,7 +281,7 @@ export async function lerSituacaoNaTela(
  * **Isto e sucesso, nao erro.** A solicitacao chegou a operadora e a guia
  * existe no portal — so falta a auditoria decidir. Para a sessao ABA
  * (`13107208`) a analise e o caminho NORMAL, nao a excecao
- * (SCSAUDE_PORTAL.md, 13.1): devolver erro encheria o CRM de alarme falso em
+ * (docs/SCSAUDE_PORTAL.md, 13.1): devolver erro encheria o CRM de alarme falso em
  * todo pedido atipico.
  *
  * O desfecho vai para o CRM como `EM_ANALISE`, o mesmo estado que a Unimed ja
@@ -311,7 +311,7 @@ async function resultadoEmAnalise(
     situacao: "EM_ANALISE",
     numero_guia: numero,
     // Em analise nao existe senha: e justamente o marcador mais confiavel do
-    // estado (SCSAUDE_PORTAL.md, 13.2). Explicito para ninguem ler a ausencia
+    // estado (docs/SCSAUDE_PORTAL.md, 13.2). Explicito para ninguem ler a ausencia
     // como falha de leitura.
     senha: null,
     validade_senha: null,

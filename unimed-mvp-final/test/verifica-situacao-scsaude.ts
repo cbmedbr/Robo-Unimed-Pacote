@@ -2,7 +2,7 @@ import { chromium, Page } from "playwright";
 import { lerSituacaoNaTela, lerNumeroDaGuia } from "../src/scsaude/finalizar";
 
 /**
- * Telas sintéticas, montadas a partir do que o SCSAUDE_PORTAL.md registrou em
+ * Telas sintéticas, montadas a partir do que o docs/SCSAUDE_PORTAL.md registrou em
  * 27/10/2026. Não substituem o portal — servem para provar que o classificador
  * separa o que precisa separar, em especial que ele NÃO dá a guia por enviada
  * enquanto o botão "Solicitar Autorização" ainda está na tela.

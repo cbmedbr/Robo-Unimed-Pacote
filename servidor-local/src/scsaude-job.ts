@@ -136,7 +136,7 @@ export async function jobParaInputScSaude(
         nome_completo: job.paciente_nome_snapshot,
         cpf,
         // Só para conferência: o portal preenche a carteirinha sozinho a partir
-        // do CPF, e a do CRM pode não bater (ver SCSAUDE_PORTAL.md, seção 4).
+        // do CPF, e a do CRM pode não bater (ver docs/SCSAUDE_PORTAL.md, seção 4).
         carteirinha: paciente?.numero_carteirinha ?? null,
       },
       medico_solicitante: {

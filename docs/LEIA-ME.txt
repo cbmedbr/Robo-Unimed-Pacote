@@ -3,13 +3,21 @@
   Clinica Luciano Noceti
 =============================================
 
-CONTEUDO:
+CONTEUDO DA PASTA PRINCIPAL:
+  iniciar.bat         - Inicia o robo (rodar todo dia). Sempre por ele:
+                        e ele que baixa a versao nova antes de abrir.
+  trocar-senha.bat    - Troca a senha do portal Unimed neste PC
+  ferramentas/        - Scripts rodados a mao:
+                          instalar.bat (rodar 1x no PC novo),
+                          configurar-geap.bat, configurar-scsaude.bat,
+                          observar-scsaude.bat
+  sistema/            - Arquivos internos da partida (nao mexer):
+                          iniciar-servidor.bat, trocar-senha.ps1,
+                          SENHA_VERSAO.txt
+  docs/               - Documentacao (este arquivo inclusive)
   servidor-local/     - Servidor HTTP que recebe comandos do CRM
   unimed-mvp-final/   - Robo Playwright (Chrome automatizado)
-  instalar.bat        - Script de instalacao (rodar 1x no PC novo)
-  iniciar.bat         - Script para iniciar o servidor (rodar todo dia)
-  trocar-senha.bat    - Troca a senha do portal Unimed neste PC
-  SENHA_VERSAO.txt    - Controle de qual senha esta valendo (nao editar)
+  robo-casacaresc/    - Robo do plano Casacaresc
 
 REQUISITOS DO PC:
   - Node.js v18+ instalado (https://nodejs.org)
@@ -20,7 +28,7 @@ REQUISITOS DO PC:
 INSTALACAO (1x):
   1. Copie esta pasta inteira para C:\Robo-Unimed\ no PC destino
      (ou: git clone https://github.com/cbmedbr/Robo-Unimed-Pacote)
-  2. Execute instalar.bat como administrador
+  2. Execute ferramentas\instalar.bat como administrador
   3. O instalador vai pedir a senha do portal Unimed e a service role key
      do Supabase, e montar o servidor-local\.env sozinho.
 
@@ -43,7 +51,7 @@ QUANDO A SENHA DA UNIMED MUDA:
 
   PARA O RESPONSAVEL, ao trocar a senha:
     1. Trocar a senha no portal da Unimed
-    2. Editar SENHA_VERSAO.txt com a data de hoje (ex: 2026-09-01)
+    2. Editar sistema\SENHA_VERSAO.txt com a data de hoje (ex: 2026-09-01)
     3. Commitar e dar push
     4. Passar a senha nova para a equipe por gerenciador de senhas
 
@@ -52,7 +60,8 @@ QUANDO A SENHA DA UNIMED MUDA:
   Para trocar a senha em um PC sem esperar: rodar trocar-senha.bat.
 
 USO DIARIO:
-  1. Execute iniciar.bat (ou: cd servidor-local && npm run dev)
+  1. Execute iniciar.bat. Nunca abra o sistema\iniciar-servidor.bat direto:
+     ele nao baixa a versao nova.
   2. Deixe a janela do terminal aberta (pode minimizar)
   3. Use o CRM normalmente — os botoes "Executar" e "Disparar"
      chamam o robo automaticamente
@@ -82,7 +91,7 @@ PROBLEMAS COMUNS:
          voce apertar uma tecla. Tire um print da mensagem.
 
   - "MODULE_NOT_FOUND" / "Cannot find module 'playwright'"
-      As dependencias do robo nao estao instaladas. Rode o instalar.bat.
+      As dependencias do robo nao estao instaladas. Rode o ferramentas\instalar.bat.
       Se voltar sozinho depois de um tempo, veja o item do OneDrive abaixo.
 
   - NAO deixe a pasta do robo dentro do OneDrive

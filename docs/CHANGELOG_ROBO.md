@@ -4,6 +4,23 @@
 
 ---
 
+## 21/12/2026
+
+### Pasta principal organizada em subpastas
+**Arquivos:** todos os scripts e documentos da raiz, `servidor-local/src/senha-versao.ts`, comentários que citam
+documentos, `docs/DOCUMENTACAO_ROBO.md`, `docs/LEIA-ME.txt`, `.claude/CLAUDE.md`
+- Pedido do responsável: na pasta principal ficam só `iniciar.bat` e `trocar-senha.bat`.
+- `docs/`: documentação. `ferramentas/`: `instalar.bat`, `configurar-geap`, `configurar-scsaude`,
+  `observar-scsaude`, `disparar-pendentes.ps1`. `sistema/`: `iniciar-servidor.bat`, `trocar-senha.ps1`,
+  `SENHA_VERSAO.txt`, `.senha-versao`. `CLAUDE.md` foi para `.claude/CLAUDE.md`.
+- `servidor-local/`, `unimed-mvp-final/` e `robo-casacaresc/` não saíram do lugar. O `node_modules` e o `.env`
+  de cada PC não estão no git e ficariam para trás numa pasta velha, e o `ROBO_CAMINHO` do `.env` aponta para
+  `unimed-mvp-final`.
+- `iniciar.bat`: só a última linha mudou; os bytes anteriores são idênticos (ver comentário no arquivo).
+- `.senha-versao` migra sozinho da raiz para `sistema\` no primeiro início, sem pedir a senha de novo.
+- Atalhos que apontavam para o `iniciar-servidor.bat` da raiz param de funcionar. É de propósito: esse
+  arquivo não atualiza o robô.
+
 ## 19/12/2026
 
 ### Robô não abre mais com a versão velha sem avisar

@@ -1,5 +1,5 @@
 @echo off
-rem Chamado pelo iniciar-servidor.bat da raiz, a cada inicio.
+rem Chamado pelo sistema\iniciar-servidor.bat, a cada inicio.
 rem Prepara o plano Casacaresc neste PC: Python, dependencias e senha.
 rem NUNCA impede o servidor de subir: se algo faltar, so avisa. Unimed e
 rem SC Saude continuam funcionando normalmente.

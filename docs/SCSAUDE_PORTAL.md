@@ -451,7 +451,7 @@ SCSAUDE_HABILITADO=true
 no `.env` **apenas** da máquina de teste. **Implementado em 19/10/2026**: o servidor recusa job
 de SC Saúde sem essa variável, com o erro `SCSAUDE_NAO_HABILITADO` e uma mensagem que diz o que
 fazer. Nas demais máquinas o código fica inerte mesmo presente. Mesmo princípio do
-`SENHA_VERSAO.txt`: controle por máquina, não por branch.
+`sistema/SENHA_VERSAO.txt`: controle por máquina, não por branch.
 
 Junto da variável vão `SCSAUDE_USUARIO` e `SCSAUDE_SENHA` — esta **entre aspas**, porque a
 senha contém `#`. Ambas são opcionais no servidor: a máquina que não opera SC Saúde não precisa
@@ -462,12 +462,12 @@ tela: a colaboradora abre o mesmo `iniciar.bat` de sempre.
 
 ### Como ligar numa máquina
 
-Rodar **`configurar-scsaude.bat`** nela, e digitar usuário e senha quando pedir. O script grava
+Rodar **`ferramentas\configurar-scsaude.bat`** nela, e digitar usuário e senha quando pedir. O script grava
 nos dois `.env`, resolve as duas armadilhas que já nos custaram incidentes — **UTF-8 sem BOM**
 (com BOM o dotenv ignora a primeira variável) e **aspas na senha** (sem elas o `#` corta o valor)
 — e é idempotente: rodar de novo sobrescreve em vez de duplicar linha.
 
-Para desligar: `configurar-scsaude.ps1 -Desligar`. As credenciais ficam guardadas e inativas,
+Para desligar: `ferramentas\configurar-scsaude.ps1 -Desligar`. As credenciais ficam guardadas e inativas,
 para religar sem redigitar.
 
 Existe para ninguém precisar editar o `.env` no Bloco de Notas — foi assim que uma vez um `ã`
@@ -475,7 +475,7 @@ corrompido no `ROBO_CAMINHO` derrubou o robô de uma máquina inteira.
 
 ### O observador (ferramenta rodada à mão)
 
-Aqui não é preciso gate nenhum. `observar-scsaude.bat` e `unimed-mvp-final/observar-scsaude.ts`
+Aqui não é preciso gate nenhum. `ferramentas\observar-scsaude.bat` e `unimed-mvp-final/observar-scsaude.ts`
 **não são chamados por nada** — nem pelo `iniciar.bat`, nem pelo servidor, nem pelo robô. Nas
 outras máquinas os dois arquivos chegam pelo `git pull` e ficam parados no disco.
 

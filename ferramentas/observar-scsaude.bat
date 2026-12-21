@@ -12,7 +12,8 @@ rem Ele abre um Chrome no portal do SC Saude e so observa: nao clica,
 rem nao preenche e nao envia nada. Quem conduz e a pessoa.
 rem ---------------------------------------------------------------------
 
-set "RAIZ=%~dp0"
+rem Este arquivo fica em ferramentas\. RAIZ e a pasta principal do robo.
+for %%I in ("%~dp0..") do set "RAIZ=%%~fI\"
 
 where node >nul 2>&1
 if errorlevel 1 (
@@ -24,7 +25,7 @@ if errorlevel 1 (
 if not exist "%RAIZ%unimed-mvp-final\node_modules\playwright\index.js" (
     echo.
     echo ERRO: as dependencias do robo estao faltando.
-    echo Feche esta janela e rode o instalar.bat nesta pasta.
+    echo Feche esta janela e rode o ferramentas\instalar.bat.
     goto :fim
 )
 

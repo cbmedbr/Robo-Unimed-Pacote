@@ -2,7 +2,7 @@
  * Tipos do robô de EXECUÇÃO de guias SP/SADT da GEAP.
  *
  * O payload é o da coluna `geap_execucao_jobs.payload`, gravado pelo CRM. O
- * contrato está em DOCUMENTACAO_ROBO.md (seção GEAP) e no
+ * contrato está em docs/DOCUMENTACAO_ROBO.md (seção GEAP) e no
  * `docs/robo-geap-contrato.md` do CRM.
  */
 

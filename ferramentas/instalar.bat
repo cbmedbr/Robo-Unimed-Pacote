@@ -1,5 +1,7 @@
 @echo off
 setlocal EnableDelayedExpansion
+rem Este arquivo fica em ferramentas\. RAIZ e a pasta principal do robo.
+for %%I in ("%~dp0..") do set "RAIZ=%%~fI\"
 echo ==========================================
 echo   Robo Unimed - Instalacao
 echo   Autorizacao + Execucao de Guias
@@ -7,7 +9,7 @@ echo ==========================================
 echo.
 
 echo [1/4] Instalando dependencias do robo...
-cd /d "%~dp0unimed-mvp-final"
+cd /d "%RAIZ%unimed-mvp-final"
 call npm install
 if errorlevel 1 (
     echo ERRO: Falha ao instalar dependencias do robo
@@ -24,7 +26,7 @@ if errorlevel 1 (
 
 echo.
 echo [3/4] Instalando dependencias do servidor local...
-cd /d "%~dp0servidor-local"
+cd /d "%RAIZ%servidor-local"
 call npm install
 if errorlevel 1 (
     echo ERRO: Falha ao instalar dependencias do servidor
@@ -36,7 +38,7 @@ echo.
 echo [4/4] Configurando credenciais (.env)...
 echo.
 
-if exist "%~dp0servidor-local\.env" (
+if exist "%RAIZ%servidor-local\.env" (
     echo O arquivo servidor-local\.env ja existe - nao vou sobrescrever.
     echo Para trocar a senha da Unimed, edite a linha UNIMED_SENHA nesse arquivo.
     goto :fim
@@ -69,7 +71,7 @@ if "!SUPA_KEY!"=="" (
 )
 
 rem ROBO_CAMINHO e detectado a partir da pasta deste script
-set "ROBO_DIR=%~dp0unimed-mvp-final"
+set "ROBO_DIR=%RAIZ%unimed-mvp-final"
 
 (
     echo # Gerado por instalar.bat - NAO versionar este arquivo.
@@ -82,11 +84,11 @@ set "ROBO_DIR=%~dp0unimed-mvp-final"
     echo ROBO_HEADLESS=false
     echo PORT=9876
     echo CORS_ORIGINS=https://crm-luciano-noceti.vercel.app,http://localhost:5173
-) > "%~dp0servidor-local\.env"
+) > "%RAIZ%servidor-local\.env"
 
 rem O robo tambem tem .env proprio, usado quando ele roda sozinho pela linha
 rem de comando. Quando o servidor o dispara, as credenciais vem do servidor.
-if not exist "%~dp0unimed-mvp-final\.env" (
+if not exist "%RAIZ%unimed-mvp-final\.env" (
     (
         echo # Gerado por instalar.bat - NAO versionar este arquivo.
         echo UNIMED_USUARIO=!UNIMED_USER!
@@ -98,14 +100,14 @@ if not exist "%~dp0unimed-mvp-final\.env" (
         echo DEBUG=false
         echo NAVEGACAO_TIMEOUT=30000
         echo CLICK_TIMEOUT=10000
-    ) > "%~dp0unimed-mvp-final\.env"
+    ) > "%RAIZ%unimed-mvp-final\.env"
 )
 
 rem A senha acabou de ser digitada, entao marca a versao atual como aplicada.
 rem Sem isto o iniciar.bat acharia que a senha esta desatualizada e pediria
 rem tudo de novo logo em seguida.
-if exist "%~dp0SENHA_VERSAO.txt" (
-    copy /y "%~dp0SENHA_VERSAO.txt" "%~dp0.senha-versao" >nul
+if exist "%RAIZ%sistema\SENHA_VERSAO.txt" (
+    copy /y "%RAIZ%sistema\SENHA_VERSAO.txt" "%RAIZ%sistema\.senha-versao" >nul
 )
 
 echo.
@@ -117,9 +119,8 @@ echo.
 echo ==========================================
 echo   Instalacao concluida!
 echo.
-echo   Para iniciar o servidor:
-echo     cd servidor-local
-echo     npm run dev
+echo   Para iniciar o robo: abra o iniciar.bat
+echo   na pasta principal.
 echo.
 echo   O servidor roda em http://localhost:9876
 echo   O CRM chama esse endereco automaticamente.

@@ -10,4 +10,4 @@ rem depois que o pull terminou. Evite adicionar linhas aqui.
 cd /d "%~dp0"
 echo Atualizando codigo do robo...
 git pull origin main
-call "%~dp0iniciar-servidor.bat"
+call "%~dp0sistema\iniciar-servidor.bat"
