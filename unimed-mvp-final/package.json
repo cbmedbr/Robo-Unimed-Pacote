@@ -9,6 +9,8 @@
     "verifica-scsaude": "ts-node test/verifica-situacao-scsaude.ts",
     "dev": "ts-node-dev --respawn src/index.ts",
     "test:geap": "node --require ts-node/register --test src/geap/regras.test.ts",
+    "test:casacaresc": "node --require ts-node/register --test src/casacaresc/regras.test.ts",
+    "casacaresc:ensaio": "node ../servidor-local/node_modules/tsx/dist/cli.mjs src/casacaresc/ensaio.ts",
     "geap:ensaio": "node ../servidor-local/node_modules/tsx/dist/cli.mjs src/geap/ensaio.ts"
   },
   "dependencies": {

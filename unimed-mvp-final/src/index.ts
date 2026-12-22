@@ -16,6 +16,8 @@ import { carregarConfigScSaude } from "./scsaude/config";
 import { executarAutorizacaoScSaude } from "./scsaude/autorizacao";
 import { executarGeap } from "./geap/executar";
 import { InputGeap } from "./geap/tipos";
+import { executarCasacaresc } from "./casacaresc/executar";
+import { InputCasacaresc } from "./casacaresc/tipos";
 
 /**
  * Autorização no SC Saúde.
@@ -128,6 +130,27 @@ async function comandoGeap(inputPath: string): Promise<void> {
     process.exit(1);
   }
   const resultado = await executarGeap(input);
+  console.log("\n=== RESULTADO ===");
+  console.log(JSON.stringify(resultado, null, 2));
+  process.exit(resultado.status === "concluida" ? 0 : 1);
+}
+
+/**
+ * Execução (faturamento) de guia SP/SADT na CASACARESC. Input = { payload,
+ * anexo_local_path, numeros_atuais }. O número da guia de cobrança sai no
+ * stdout assim que lido (@@CASACARESC_NUMEROS); o resultado depois de
+ * "=== RESULTADO ===". Sem dado de paciente no log.
+ */
+async function comandoCasacarescExecutar(inputPath: string): Promise<void> {
+  let input: InputCasacaresc;
+  try {
+    input = JSON.parse(fs.readFileSync(inputPath, "utf-8"));
+  } catch {
+    console.log("\n=== RESULTADO ===");
+    console.log(JSON.stringify({ status: "erro", passo: "validacao", mensagem: "Não consegui ler o pedido do servidor.", numero_guia_cobranca: null }, null, 2));
+    process.exit(1);
+  }
+  const resultado = await executarCasacaresc(input);
   console.log("\n=== RESULTADO ===");
   console.log(JSON.stringify(resultado, null, 2));
   process.exit(resultado.status === "concluida" ? 0 : 1);
@@ -340,7 +363,9 @@ async function main() {
 
   const comando = argv._[0] as string | undefined;
 
-  if (comando === "geap-executar") {
+  if (comando === "casacaresc-executar") {
+    await comandoCasacarescExecutar((argv as any).input as string);
+  } else if (comando === "geap-executar") {
     await comandoGeap((argv as any).input as string);
   } else if (comando === "scsaude") {
     await comandoScSaude((argv as any).input as string);

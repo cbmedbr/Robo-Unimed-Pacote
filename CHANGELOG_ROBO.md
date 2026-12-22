@@ -4,6 +4,19 @@
 
 ---
 
+## 22/12/2026
+
+### Robô de execução da Casacaresc (branch `feat/robo-casacaresc-execucao`, a partir de `feat/robo-geap-execucao`)
+**Arquivos:** `unimed-mvp-final/src/casacaresc/*` (novos), `unimed-mvp-final/src/index.ts`, `unimed-mvp-final/package.json`,
+`servidor-local/src/casacaresc-executor.ts`, `casacaresc-exec-regras.ts` (+ teste), `casacaresc-montar-ensaio.ts` (novos),
+`servidor-local/src/index.ts`, `config.ts`, `package.json`, `.gitignore`, `DOCUMENTACAO_ROBO.md` (seção 12)
+
+Novo comando `casacaresc-executar` e rota `POST /casacaresc/executar`: fatura a guia SP/SADT já autorizada (gera cobrança,
+lança as datas, salva, anexa a guia assinada). Número da guia de cobrança gravado na hora; job com número não roda de novo
+(passo `retomada`). Rota liberada no PC de teste (`SOMENTE_GEAP`). Ensaio `npm run casacaresc:ensaio` para antes do Salvar.
+
+---
+
 ## 08/12/2026
 
 ### GEAP liberado para todos os PCs (merge da branch `feat/robo-geap-execucao`)

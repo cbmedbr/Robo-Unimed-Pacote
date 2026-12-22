@@ -7,6 +7,7 @@
 //   POST /verificar-em-analise         → verifica todas as guias em análise
 //   POST /verificar/:jobId             → verifica UMA guia (botão manual)
 //   POST /geap/executar                → execução de guias GEAP {jobIds} (um por vez)
+//   POST /casacaresc/executar          → execução de guias CASACARESC {jobIds} (um por vez)
 //
 // Execução é fire-and-forget: responde 202 imediatamente e processa em background.
 //
@@ -25,6 +26,8 @@ import { executarJob } from "./executor.js";
 import { executarSessaoJob, type DadosExecucaoSessao } from "./executor-sessao.js";
 import { verificarJobsEmAnalise, verificarUmaGuia } from "./verificador.js";
 import { enfileirarGeap, geapOcupado } from "./geap-executor.js";
+import { casacarescOcupado, enfileirarCasacaresc } from "./casacaresc-executor.js";
+import { rotaBloqueadaSomenteGeap } from "./casacaresc-exec-regras.js";
 
 const app = express();
 
@@ -112,6 +115,7 @@ app.get("/health", (_req, res) => {
     jobs_em_execucao: jobsEmExecucao.size,
     sessoes_em_execucao: sessoesEmExecucao.size,
     geap: geapOcupado(),
+    casacaresc_execucao: casacarescOcupado(),
     verificacao_automatica: config.verificacaoAutomatica,
     somente_geap: config.somenteGeap,
     robos: ["autorizacao", "execucao"],
