@@ -608,11 +608,17 @@ JS_LER_PESQUISA = r"""(numero) => {
   const norm = t => (t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
   for (const tab of document.querySelectorAll('table')) {
     const linhas = Array.from(tab.querySelectorAll('tr'));
-    const cab = linhas.find(tr => /guia prestador/.test(norm(tr.textContent)) && /situa/.test(norm(tr.textContent)));
+    // Cabecalho = linha em que UMA celula e "Guia Prestador" e OUTRA e "Situacao".
+    // Olhar o texto da linha inteira pegava a linha do formulario de filtros (uma
+    // celula so, com todos os rotulos) e a guia nunca era achada (22/12/2026).
+    const cab = linhas.find(tr => {
+      const cs = Array.from(tr.children).map(c => norm(c.textContent));
+      return cs.length > 3 && cs.some(n => /guia prestador/.test(n)) && cs.some(n => /^situa/.test(n));
+    });
     if (!cab) continue;
     const nomes = Array.from(cab.children).map(c => norm(c.textContent));
     const col = (re) => nomes.findIndex(n => re.test(n));
-    const iPrest = col(/guia prestador/), iOper = col(/guia operadora/), iSit = col(/situa/), iData = col(/data/);
+    const iPrest = col(/guia prestador/), iOper = col(/guia operadora/), iSit = col(/^situa/), iData = col(/data/);
     for (const tr of linhas) {
       if (tr === cab) continue;
       const cels = Array.from(tr.children).map(c => (c.textContent || '').trim());
@@ -669,22 +675,31 @@ def consultar_guia(page, numero_prestador, data_solicitacao_br):
         botao = page.locator("input[value='Pesquisar']:visible")
     botao.first.click()
 
-    limite = time.time() + 40
-    while time.time() < limite:
+    # Espera a linha da guia. "Nao existem registros" ja aparece antes da busca
+    # terminar, entao so vale como "nao achou" depois de alguns segundos.
+    inicio = time.time()
+    linha = None
+    while time.time() - inicio < 40:
+        linha = page.evaluate(JS_LER_PESQUISA, str(numero_prestador))
+        if linha:
+            break
         t = sem_acento(page.locator("body").inner_text())
-        if "resultados encontrados" in t or "resultado encontrado" in t or "nao existem registros" in t:
+        if "nao existem registros" in t and time.time() - inicio > 10:
             break
         time.sleep(1)
-    time.sleep(1)
-    linha = page.evaluate(JS_LER_PESQUISA, str(numero_prestador))
     if not linha:
         return None
     oper = re.sub(r"\D", "", linha.get("operadora") or "")
+    data = (linha.get("data") or "").strip()
+    m = re.match(r"(\d{2})/(\d{2})/(\d{4})", data)
     return {
         "situacao": situacao_do_texto(linha.get("situacao") or ""),
         "situacao_texto": (linha.get("situacao") or "").strip(),
         "numero_operadora": oper or None,
-        "data": (linha.get("data") or "").strip(),
+        "data": data,
+        # Coluna "Data Solicit/Digitacao". A linha nao tem link para a guia; quando
+        # o robo nao le a data da autorizacao, o servidor usa esta.
+        "data_solicitacao": f"{m.group(3)}-{m.group(2)}-{m.group(1)}" if m else None,
     }
 
 

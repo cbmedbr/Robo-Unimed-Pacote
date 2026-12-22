@@ -56,3 +56,40 @@ export function guiaCasacarescDoResultado(r: ResultadoCasacaresc, negada = false
   }
   return { codigo, forcarEmAnalise: false, erroCodigo: null, notas };
 }
+
+// ── Checagem de 4h (22/12/2026) ─────────────────────────────────────────────
+
+const DATA_ISO = /^\d{4}-\d{2}-\d{2}$/;
+
+/** Dia (AAAA-MM-DD) em Brasília de um instante; o PC pode estar em outro fuso. */
+export function diaBrasilia(instante: Date): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(instante);
+}
+
+/**
+ * Data que vai no filtro "Data da Solicitação" (De) da Pesquisa de Guias: o dia
+ * do pedido em Brasília, menos um dia de folga. Antes ia o dia em UTC, e pedido
+ * feito depois das 21h caía no dia seguinte, depois da guia.
+ */
+export function dataBuscaDoJob(createdAt: string): string {
+  const dia = diaBrasilia(new Date(createdAt));
+  const d = new Date(`${dia}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() - 1);
+  return d.toISOString().slice(0, 10);
+}
+
+/**
+ * Data de emissão da guia autorizada na checagem. A ordem é: data da autorização
+ * lida na guia; senão a data da solicitação da linha da pesquisa (a linha não
+ * tem link para abrir a guia); senão hoje. As duas últimas viram recado.
+ */
+export function emissaoDaChecagem(
+  r: { data_autorizacao?: string | null; data_solicitacao?: string | null },
+  hoje: string
+): { emissao: string; recado: string | null } {
+  if (DATA_ISO.test(r.data_autorizacao ?? "")) return { emissao: r.data_autorizacao!, recado: null };
+  if (DATA_ISO.test(r.data_solicitacao ?? "")) {
+    return { emissao: r.data_solicitacao!, recado: "data da autorização não lida (usada a data da solicitação)" };
+  }
+  return { emissao: hoje, recado: "data da autorização não lida (usado o dia da checagem)" };
+}

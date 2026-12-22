@@ -31,3 +31,27 @@ test("negada sem número não vira em análise", () => {
 test("número com sujeira vira só dígitos", () => {
   assert.equal(guiaCasacarescDoResultado({ numero_guia: " 12345678 " }).codigo, "12345678");
 });
+
+import { dataBuscaDoJob, emissaoDaChecagem } from "./casacaresc-guia.js";
+
+test("dataBuscaDoJob usa o dia de Brasília menos um", () => {
+  // 18/11 às 15:59 em Brasília
+  assert.equal(dataBuscaDoJob("2026-11-18T18:59:51.914Z"), "2026-11-17");
+  // 21/12 às 22:30 em Brasília = 22/12 01:30 UTC: o dia do pedido é 21/12
+  assert.equal(dataBuscaDoJob("2026-12-22T01:30:00Z"), "2026-12-20");
+  // virada de mês
+  assert.equal(dataBuscaDoJob("2026-12-01T13:00:00+00:00"), "2026-11-30");
+});
+
+test("emissaoDaChecagem: autorização lida > solicitação > hoje", () => {
+  assert.deepEqual(emissaoDaChecagem({ data_autorizacao: "2026-11-19", data_solicitacao: "2026-11-18" }, "2026-12-22"), {
+    emissao: "2026-11-19",
+    recado: null,
+  });
+  const s = emissaoDaChecagem({ data_autorizacao: null, data_solicitacao: "2026-11-18" }, "2026-12-22");
+  assert.equal(s.emissao, "2026-11-18");
+  assert.match(s.recado ?? "", /solicita/);
+  const h = emissaoDaChecagem({ data_autorizacao: "", data_solicitacao: "lixo" }, "2026-12-22");
+  assert.equal(h.emissao, "2026-12-22");
+  assert.match(h.recado ?? "", /checagem/);
+});
