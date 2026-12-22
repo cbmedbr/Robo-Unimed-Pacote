@@ -465,6 +465,9 @@ def ler_recibo(page, p):
     numero_operadora = achar([
         r"Guia\s+Atribu[ií]do\s+pela\s+Operadora\s*[:\-]?\s*(\d{4,})",
         r"N[º°o]?\.?\s*(?:da\s+)?Guia\s+(?:na|da)\s+Operadora\s*[:\-]?\s*(\d{4,})",
+        # Recibo de Autorizacao (prints de 18 e 21/12/2026): o numero da
+        # operadora aparece como "Nº Solicitacao: 260347078".
+        r"N[º°o]?\.?\s*(?:da\s+)?Solicita[çc][ãa]o\s*[:\-]?\s*(\d{6,})",
     ])
     # O numero da guia no CRM e o "Nº Guia no Prestador" (impresso no topo, a
     # direita: "2- N° Guia no Prestador: 12345678"). Decisao da gestao,
@@ -475,6 +478,11 @@ def ler_recibo(page, p):
     numero_prestador = achar([
         r"N[º°o]?\.?\s*(?:da\s+)?Guia\s+(?:no\s+|do\s+|na\s+)?Prestador\s*[:\-]?\s*(\d{4,})",
         r"Guia\s+(?:no\s+|do\s+)?Prestador\s*[:\-]?\s*(\d{4,})",
+        # O Recibo de Autorizacao nao tem esse rotulo: o numero vem no caminho
+        # do topo, "Home > Guias > 53356906 > Recibo de Autorizacao" (prints de
+        # 18 e 21/12/2026). E o mesmo das notificacoes "Novo recibo de
+        # autorizacao - 53356906" e o da guia impressa.
+        r"Guias\W{0,6}(\d{7,10})\W{0,6}Recibo\s+de\s+Autoriza",
     ])
     senha = achar([r"\bSenha\s*[:\-]?\s*([A-Z0-9]{4,})"])
     numero = numero_prestador

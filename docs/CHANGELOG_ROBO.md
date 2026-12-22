@@ -6,6 +6,13 @@
 
 ## 22/12/2026
 
+### Casacaresc: número da guia lido do caminho do recibo
+**Arquivos:** `robo-casacaresc/robo.py`, `docs/DOCUMENTACAO_ROBO.md`
+- Os prints de 18/11 e 21/12 mostraram que o recibo não tem o rótulo "Nº Guia no Prestador": o número está no
+  caminho do topo ("Guias > 53356906 > Recibo de Autorização"). Sem essa leitura, toda guia autorizada cairia em
+  `NUMERO_NAO_LIDO`. O número da operadora vem de "Nº Solicitação".
+- Testado só com o texto dos prints, **não no portal**.
+
 ### Execução: data no plano diferente da agenda (até 30 dias)
 **Arquivos:** `servidor-local/src/data-plano.ts` (novo), `servidor-local/src/data-plano.test.ts` (novo),
 `servidor-local/src/index.ts`, `servidor-local/src/executor-sessao.ts`, `servidor-local/package.json`,
