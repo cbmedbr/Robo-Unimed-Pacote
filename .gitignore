@@ -27,3 +27,6 @@ robo-casacaresc/.python-path
 unimed-mvp-final/ensaio/*
 !unimed-mvp-final/ensaio/payload.exemplo.json
 !unimed-mvp-final/ensaio/casacaresc-payload.exemplo.json
+
+# Passada única das senhas Casacaresc: tem senhas lidas do portal
+servidor-local/passada-senhas-resultado.json

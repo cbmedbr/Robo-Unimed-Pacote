@@ -24,6 +24,7 @@ import {
   pythonCasacaresc,
 } from "./casacaresc-job.js";
 
+const DATA_ISO_SENHA = /^\d{4}-\d{2}-\d{2}$/;
 const PASTA_TEMP = path.join(os.tmpdir(), "unimed-jobs");
 const PASTA_DUMPS = path.join(os.tmpdir(), "unimed-dumps");
 
@@ -548,6 +549,7 @@ function rodarSubprocesso(
             data_autorizacao: parsed.data_autorizacao ?? null,
             numero_operadora: parsed.numero_operadora ?? null,
             data_validade: parsed.data_validade ?? null,
+            validade_senha: parsed.validade_senha ?? null,
             duracao_ms: parsed.duracao_ms ?? duracao,
           });
         } else {
@@ -811,6 +813,7 @@ async function atualizarJobComResultado(
           status: statusJob,
           numero_guia_unimed: resultado.numero_guia ?? null,
           senha_autorizacao: resultado.senha_autorizacao ?? null,
+          ...(DATA_ISO_SENHA.test(resultado.validade_senha ?? "") ? { validade_senha: resultado.validade_senha } : {}),
           situacao_unimed: resultado.situacao ?? null,
           erro_codigo: "GUIA_DB_ERRO",
           erro_mensagem: `Guia gerada na Unimed mas falhou criar no CRM: ${guiaErr.message}`,
@@ -828,6 +831,7 @@ async function atualizarJobComResultado(
         guia_id: guiaId,
         numero_guia_unimed: resultado.numero_guia ?? null,
         senha_autorizacao: resultado.senha_autorizacao ?? null,
+        ...(DATA_ISO_SENHA.test(resultado.validade_senha ?? "") ? { validade_senha: resultado.validade_senha } : {}),
         situacao_unimed: resultado.situacao ?? null,
         comprovante_path: resultado.comprovante_path ?? null,
         // Job segue como sucesso — a guia existe. A mensagem é para a recepção

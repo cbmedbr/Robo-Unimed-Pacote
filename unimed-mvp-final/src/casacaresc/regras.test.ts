@@ -56,7 +56,7 @@ test("sem a senha o pedido é recusado; o Nº Guia Prestador é opcional", () =>
   p.guia.numero_guia_prestador = "333444";
   assert.deepEqual(problemasDoPayload(p, agora), []);
   p.guia.senha = " ";
-  assert.match(problemasDoPayload(p, agora).join(" "), /senha/);
+  assert.match(problemasDoPayload(p, agora).join(" "), /A guia está sem a senha no CRM\. Confira a guia autorizada\./);
 });
 
 test("sem anexo, sem datas e executante sem nome", () => {

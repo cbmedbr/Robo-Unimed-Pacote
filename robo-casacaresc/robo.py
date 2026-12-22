@@ -21,7 +21,7 @@ import re
 import sys
 import time
 import unicodedata
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -469,6 +469,8 @@ def ler_recibo(page, p):
     numero_prestador = achar([r"N[º°o]?\.?\s*(?:da\s+)?Guia\s+(?:no\s+|do\s+)?Prestador\s*[:\-]?\s*(\d{4,})"])
     numero_generico = achar([r"N[uú]mero\s+da\s+Guia\s*[:\-]?\s*(\d{4,})", r"\bGuia\s*(?:n[º°o.]*)?\s*[:\-]\s*(\d{4,})"])
     senha = achar([r"\bSenha\s*[:\-]?\s*([A-Z0-9]{4,})"])
+    if senha and not re.search(r"\d", senha):
+        senha = None  # palavra solta, nao e a senha
     m_id = re.search(r"[?&]id=(\d{5,})", page.url)
     numero = numero_operadora or numero_generico or numero_prestador or senha or (m_id.group(1) if m_id else None)
 
@@ -592,8 +594,10 @@ URL_PESQUISA = URL_BASE + "/Guias/PesquisaGuia/PesquisaGuias"
 JS_LER_PESQUISA = r"""(numero) => {
   const norm = t => (t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
   for (const tab of document.querySelectorAll('table')) {
-    const linhas = Array.from(tab.querySelectorAll('tr'));
-    const cab = linhas.find(tr => /guia prestador/.test(norm(tr.textContent)) && /situa/.test(norm(tr.textContent)));
+    // so linhas folha: a tabela de fora embrulha a lista e a linha dela contem tudo
+    const linhas = Array.from(tab.querySelectorAll('tr')).filter(tr => !tr.querySelector('tr'));
+    // cabecalho de verdade: alguma CELULA e exatamente "N Guia Prestador" (a barra de botoes tambem cita as palavras)
+    const cab = linhas.find(tr => Array.from(tr.children).some(c => /^n\S{0,2}\s*guia prestador$/.test(norm(c.textContent))));
     if (!cab) continue;
     const nomes = Array.from(cab.children).map(c => norm(c.textContent));
     const col = (re) => nomes.findIndex(n => re.test(n));
@@ -673,6 +677,60 @@ def consultar_guia(page, numero_prestador, data_solicitacao_br):
     }
 
 
+# ------------------------------------------------------------------ senha da guia (so leitura)
+def extrair_senha_validade(texto, numero_prestador=None):
+    """Le "Senha" e "Validade" da secao Dados da Autorizacao da tela Detalhes da Guia.
+
+    Se vier o numero do prestador, so aceita a tela cujo "N Guia Prestador" for o mesmo
+    (garante que a senha e da guia pedida). Devolve (senha|None, validade_iso|None).
+    """
+    if numero_prestador:
+        m = re.search(r"Guia\s+Prestador\s*:\s*(\d+)", texto, re.I)
+        if not m or m.group(1) != str(numero_prestador).strip():
+            return None, None
+    ini = re.search(r"Dados\s+da\s+Autoriza", texto, re.I)
+    if not ini:
+        return None, None
+    sec = texto[ini.start():ini.start() + 800]
+    ms = re.search(r"\bSenha\s*:\s*([A-Za-z0-9]{4,})\b", sec)
+    mv = re.search(r"\bValidade\s*:\s*(\d{2}/\d{2}/\d{4})", sec)
+    return (ms.group(1) if ms else None), (_data_iso(mv.group(1)) if mv else None)
+
+
+def abrir_detalhes_marcando(page, numero_prestador):
+    """Na lista da Pesquisa de Guias: marca a caixinha da guia e clica em "Detalhes" da barra
+    de cima. SO LEITURA: nunca clica em Gerar Cobranca, Editar, Cancelar, Incluir Anexo ou Salvar.
+    Devolve True se a tela de detalhes abriu."""
+    num = str(numero_prestador).strip()
+    linhas = page.locator("tbody tr:not(:has(tr)):has(td)").filter(
+        has=page.locator("td", has_text=re.compile(r"^\s*" + re.escape(num) + r"\s*$")))
+    if linhas.count() != 1:
+        log(f"Guia {num}: a lista trouxe {linhas.count()} linha(s) com esse numero; nao abri os detalhes.")
+        return False
+    caixa = linhas.first.locator("input[type=checkbox]").first
+    caixa.check()
+    page.locator("button:visible, a:visible").filter(has_text=re.compile(r"^\s*Detalhes\s*$", re.I)).first.click()
+    limite = time.time() + 30
+    while time.time() < limite:
+        if re.search(r"Dados\s+da\s+Autoriza", page.locator("body").inner_text(), re.I):
+            return True
+        time.sleep(1)
+    return False
+
+
+def ler_senha_da_guia(page, numero_prestador):
+    """Depois de consultar_guia (lista na tela): abre os Detalhes e le a senha e a validade.
+    Nunca levanta erro. Devolve (senha|None, validade_iso|None)."""
+    try:
+        if not abrir_detalhes_marcando(page, numero_prestador):
+            return None, None
+        time.sleep(1)
+        return extrair_senha_validade(page.locator("body").inner_text(), numero_prestador)
+    except Exception as e:
+        log(f"Guia {numero_prestador}: nao li a senha ({str(e).splitlines()[0][:120] if str(e) else 'erro'}).")
+        return None, None
+
+
 def abrir_navegador(pw, perfil=None):
     perfil = perfil or PERFIL
     try:
@@ -709,8 +767,17 @@ def ler_detalhe_aprovada(page, numero_prestador, codigo):
     """Guia aprovada depois: abre a guia (se a linha tiver link de ver) e le data da
     autorizacao, validade e quantidade autorizada. Nunca levanta erro; o que nao
     for lido volta vazio e o servidor usa o padrao."""
-    vazio = {"data_autorizacao": None, "data_validade": None, "quantidade_autorizada": None}
+    vazio = {"data_autorizacao": None, "data_validade": None, "quantidade_autorizada": None, "senha": None}
     try:
+        if abrir_detalhes_marcando(page, numero_prestador):
+            time.sleep(1)
+            r = ler_recibo(page, {"codigo": codigo or ""})
+            senha, validade = extrair_senha_validade(page.locator("body").inner_text(), numero_prestador)
+            out = {k: r.get(k) for k in vazio}
+            out["senha"] = senha
+            if validade:
+                out["data_validade"] = validade
+            return out
         href = page.evaluate(JS_LINK_DETALHE, str(numero_prestador))
         if not href:
             log(f"Guia {numero_prestador}: sem link para abrir os detalhes.")
@@ -718,7 +785,8 @@ def ler_detalhe_aprovada(page, numero_prestador, codigo):
         page.goto(href, wait_until="domcontentloaded")
         time.sleep(2.5)
         r = ler_recibo(page, {"codigo": codigo or ""})
-        return {k: r.get(k) for k in vazio}
+        senha, _ = extrair_senha_validade(page.locator("body").inner_text(), numero_prestador)
+        return {**{k: r.get(k) for k in vazio}, "senha": senha}
     except Exception as e:
         log(f"Guia {numero_prestador}: nao li os detalhes ({str(e).splitlines()[0][:120] if str(e) else 'erro'}).")
         return vazio
@@ -783,13 +851,59 @@ def modo_verificar(caminho):
     resultado({"resultados": saida})
 
 
+def modo_ler_senhas(caminho):
+    """Passada unica, SO LEITURA: python robo.py --ler-senhas lista.json
+
+    Entrada: {"guias": [{"job_id", "numero_prestador", "data_solicitacao": "AAAA-MM-DD"}]}
+    Para cada guia: Pesquisa de Guias (consultar_guia) > marca a caixinha > Detalhes > le Senha e
+    Validade. Nao clica em nada que altere. Saida: === RESULTADO === {"resultados": [{"job_id",
+    "numero_prestador", "achou", "senha", "validade_senha"}]}
+    """
+    with open(caminho, encoding="utf-8") as f:
+        guias = json.load(f).get("guias") or []
+    saida = []
+    if not EMAIL or not SENHA:
+        log("Senha do portal Casacaresc nao configurada neste PC.")
+        resultado({"resultados": [], "erro": "SEM_SENHA"})
+        return
+    with sync_playwright() as pw:
+        ctx = None
+        try:
+            ctx, page = abrir_navegador(pw, PASTA / "perfil_verificacao")
+            fazer_login(page)
+            for g in guias:
+                num = str(g.get("numero_prestador") or "")
+                item = {"job_id": g.get("job_id"), "numero_prestador": num, "achou": False, "senha": None, "validade_senha": None}
+                try:
+                    d = datetime.strptime(str(g.get("data_solicitacao"))[:10], "%Y-%m-%d") - timedelta(days=7)
+                    r = consultar_guia(page, num, d.strftime("%d/%m/%Y"))
+                    if r is not None:
+                        item["achou"] = True
+                        item["senha"], item["validade_senha"] = ler_senha_da_guia(page, num)
+                except Exception as e:
+                    item["erro"] = str(e).splitlines()[0][:150] if str(e) else "erro"
+                saida.append(item)
+                log(f"Guia {len(saida)}/{len(guias)}: achou={item['achou']} senha_lida={bool(item['senha'])}")
+        finally:
+            try:
+                if ctx:
+                    ctx.close()
+            except Exception:
+                pass
+    resultado({"resultados": saida})
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--input")
     ap.add_argument("--verificar")
+    ap.add_argument("--ler-senhas", dest="ler_senhas")
     args = ap.parse_args()
     if args.verificar:
         modo_verificar(args.verificar)
+        return
+    if args.ler_senhas:
+        modo_ler_senhas(args.ler_senhas)
         return
     if not args.input:
         ap.error("use --input pedido.json ou --verificar lista.json")
@@ -839,6 +953,14 @@ def main():
                             dados["numero_operadora"] = r["numero_operadora"]
                             dados["situacao_texto"] = r["situacao_texto"]
                             log(f"Pesquisa de Guias: {r['situacao_texto']} | operadora {r['numero_operadora']}")
+                            if r["situacao"] == "APROVADO":
+                                # Senha e validade: Detalhes da Guia > Dados da Autorizacao (so leitura).
+                                senha, validade = ler_senha_da_guia(recibo, dados["numero"])
+                                if senha:
+                                    dados["senha"] = senha
+                                    log("Senha da guia lida nos Detalhes.")
+                                if validade:
+                                    dados["data_validade"] = validade
                     except Exception as e:
                         log(f"Nao consegui consultar a guia na Pesquisa de Guias: {e}")
                 try:
@@ -858,6 +980,7 @@ def main():
                     "numero_guia": dados["numero"],
                     "numero_operadora": dados["numero_operadora"],
                     "senha_autorizacao": dados["senha"],
+                    "validade_senha": dados["data_validade"],
                     "situacao": dados["situacao"],
                     "observacao": obs,
                     "quantidade_solicitada": p["quantidade"],

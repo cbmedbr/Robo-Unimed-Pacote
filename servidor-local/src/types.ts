@@ -67,6 +67,8 @@ export interface ResultadoRobo {
   /** Casacaresc: Nº Guia Operadora (vira o código da guia no CRM). */
   numero_operadora?: string | null;
   data_validade?: string | null;
+  // Casacaresc: validade da senha lida nos Detalhes (AAAA-MM-DD).
+  validade_senha?: string | null;
   mes_utilizacao?: string;
   comprovante_path?: string;
   /**

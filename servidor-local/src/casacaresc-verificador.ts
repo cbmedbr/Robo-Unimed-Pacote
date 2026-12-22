@@ -25,6 +25,7 @@ interface JobCasa {
   plano_saude_nome_snapshot: string | null;
   procedimento_categoria: string | null;
   procedimento_quantidade: number | null;
+  senha_autorizacao: string | null;
   created_at: string;
 }
 
@@ -39,10 +40,16 @@ interface ResultadoCasa {
   // Só na APROVADO, quando o robô consegue abrir a guia (senão vem vazio).
   data_autorizacao?: string | null;
   data_validade?: string | null;
+  senha?: string | null;
   quantidade_autorizada?: number | null;
 }
 
 const DATA_ISO = /^\d{4}-\d{2}-\d{2}$/;
+
+function senhaDoPortal(s: string | null | undefined): boolean {
+  const t = String(s ?? "").trim();
+  return t.length >= 4 && /\d/.test(t) && /^[A-Za-z0-9]+$/.test(t);
+}
 
 function hojeIso(): string {
   // Data de Brasília (o PC pode estar em outro fuso; toISOString é UTC).
@@ -64,7 +71,7 @@ const TIMEOUT_MS = 15 * 60_000;
 async function listarCasacarescEmAnalise(): Promise<JobCasa[]> {
   const { data, error } = await supabase
     .from("unimed_aprovacao_jobs")
-    .select("id, numero_guia_unimed, guia_id, paciente_nome_snapshot, plano_saude_nome_snapshot, procedimento_categoria, procedimento_quantidade, created_at")
+    .select("id, numero_guia_unimed, guia_id, paciente_nome_snapshot, plano_saude_nome_snapshot, procedimento_categoria, procedimento_quantidade, senha_autorizacao, created_at")
     .eq("status", "sucesso_em_analise")
     .not("numero_guia_unimed", "is", null);
   if (error) {
@@ -190,6 +197,9 @@ async function aplicar(job: JobCasa, r: ResultadoCasa): Promise<void> {
       .update({
         status: "sucesso",
         situacao_unimed: "APROVADO",
+        ...(senhaDoPortal(r.senha) && !job.senha_autorizacao
+          ? { senha_autorizacao: r.senha!.trim(), ...(DATA_ISO.test(r.data_validade ?? "") ? { validade_senha: r.data_validade } : {}) }
+          : {}),
         erro_codigo: null,
         erro_mensagem: null,
         concluido_em: agora,

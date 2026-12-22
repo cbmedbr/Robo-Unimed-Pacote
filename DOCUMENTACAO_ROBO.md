@@ -767,6 +767,22 @@ Robô **Python + Playwright** em `robo-casacaresc/`, disparado pelo mesmo servid
 - **Retorno do botão manual:** `POST /verificar/:jobId` devolve `situacao` (APROVADO, NEGADA, EM_ANALISE,
   NAO_ENCONTRADA, ERRO, SEM_SENHA) e `situacao_texto`, para o CRM dizer o resultado.
 
+### 10.2 Senha da guia (22/12/2026)
+
+A senha da guia (usada pelo robô de execução na Pesquisa de Guias) é lida na tela **Detalhes da Guia > Dados da Autorização**
+(campos *Senha* e *Validade*). Como abrir: na lista da Pesquisa de Guias, **marca a caixinha da guia e clica em "Detalhes"** da barra
+de cima (clicar na linha não abre). Só leitura: o robô nunca clica em Gerar Cobrança, Editar, Cancelar, Incluir Anexo ou Salvar.
+- `robo.py`: `abrir_detalhes_marcando`, `extrair_senha_validade` (só aceita a tela cujo Nº Guia Prestador é o da guia pedida), `ler_senha_da_guia`.
+- Autorização na hora: depois da Pesquisa de Guias, se a guia está Autorizada, lê a senha e devolve `senha_autorizacao` e `validade_senha`;
+  `executor.ts` grava as duas no job. Checagem de 4 em 4 horas (`casacaresc-verificador.ts`): ao aprovar, grava a senha no job se ainda estiver vazia.
+- Correção: `JS_LER_PESQUISA` confundia a barra de botões com o cabeçalho da lista e nunca achava a guia (`consultar_guia` devolvia vazio); agora
+  usa só linhas folha e exige uma célula "Nº Guia Prestador".
+- **Passada única (guias antigas, só leitura):** `cd servidor-local && npm run casacaresc:passada-senhas` lê o portal e **não grava**;
+  guarda o lido em `servidor-local/passada-senhas-resultado.json` (fora do git, tem senhas) e mostra só contagens. Depois de conferir:
+  `npm run casacaresc:passada-senhas -- --gravar` grava só onde `senha_autorizacao` está vazia (nunca sobrescreve; `validade_senha` só se vazia).
+  `PYTHON_CASACARESC` aponta outro Python, se o PC não tiver o do `preparar.bat`.
+- Robô de execução: `guia.senha` vazia → erro antes de abrir o navegador: "A guia está sem a senha no CRM. Confira a guia autorizada."
+
 ## 11. Robô GEAP — execução de guias SP/SADT (03/12/2026, em teste)
 
 Executa no portal da GEAP (geap.topsaude.com.br) a guia SP/SADT que o CRM já conferiu: digita a guia com

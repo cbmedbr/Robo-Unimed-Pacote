@@ -97,7 +97,7 @@ export function problemasDoPayload(p: PayloadCasacaresc | null | undefined, agor
   if (p.operadora !== "CASACARESC") out.push(`Operadora do pedido é "${p.operadora}", não CASACARESC.`);
   if (p.tipo_robo !== "execucao") out.push(`tipo_robo do pedido é "${p.tipo_robo}", não execucao.`);
 
-  if (!String(p.guia?.senha ?? "").trim()) out.push("Pedido sem a senha da guia autorizada (guia.senha): é a chave da pesquisa.");
+  if (!String(p.guia?.senha ?? "").trim()) out.push("A guia está sem a senha no CRM. Confira a guia autorizada.");
   if (!String(p.guia?.numero_carteira ?? "").replace(/\D/g, "")) out.push("Pedido sem a carteirinha do beneficiário (guia.numero_carteira).");
 
   const codigo = String(p.procedimento?.codigo ?? "").trim();

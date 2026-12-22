@@ -18,6 +18,14 @@ lança as datas, salva, anexa a guia assinada). Número da guia de cobrança gra
 Ajustes dos ensaios reais: pesquisa pela **senha** da guia (`guia.senha` obrigatória; `numero_guia_prestador` opcional), sem mexer em datas/filtros;
 itens só com CBO, data e valor (Quantidade/Fator só conferidos); log do Vlr. Unit. Negociado depois de cada ação.
 
+### Casacaresc: senha da guia (22/12/2026)
+**Arquivos:** `robo-casacaresc/robo.py` (+ `test_senha.py`), `servidor-local/src/executor.ts`, `types.ts`, `casacaresc-verificador.ts`,
+`casacaresc-passada-senhas.ts` e `casacaresc-passada-regras.ts` (+ teste), `unimed-mvp-final/src/casacaresc/regras.ts`
+
+Robô de autorização passa a ler Senha e Validade em Detalhes da Guia (marca a caixinha + Detalhes) e gravar em `senha_autorizacao`/`validade_senha`.
+Corrigida a leitura da Pesquisa de Guias (achava a barra de botões como cabeçalho). Passada única só leitura para guias antigas. Robô de execução recusa
+`guia.senha` vazia antes de abrir o navegador.
+
 ---
 
 ## 08/12/2026

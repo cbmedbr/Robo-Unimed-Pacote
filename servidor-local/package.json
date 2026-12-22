@@ -9,8 +9,9 @@
     "build": "tsc",
     "start": "node dist/index.js",
     "casacaresc:montar-ensaio": "tsx src/casacaresc-montar-ensaio.ts",
+    "casacaresc:passada-senhas": "tsx src/casacaresc-passada-senhas.ts",
     "start:dev": "tsx src/index.ts",
-    "test": "node --import tsx --test src/geap-regras.test.ts src/casacaresc-exec-regras.test.ts"
+    "test": "node --import tsx --test src/geap-regras.test.ts src/casacaresc-exec-regras.test.ts src/casacaresc-passada-regras.test.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.45.0",
