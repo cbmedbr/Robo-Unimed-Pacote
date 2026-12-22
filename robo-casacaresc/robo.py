@@ -466,11 +466,18 @@ def ler_recibo(page, p):
         r"Guia\s+Atribu[ií]do\s+pela\s+Operadora\s*[:\-]?\s*(\d{4,})",
         r"N[º°o]?\.?\s*(?:da\s+)?Guia\s+(?:na|da)\s+Operadora\s*[:\-]?\s*(\d{4,})",
     ])
-    numero_prestador = achar([r"N[º°o]?\.?\s*(?:da\s+)?Guia\s+(?:no\s+|do\s+)?Prestador\s*[:\-]?\s*(\d{4,})"])
-    numero_generico = achar([r"N[uú]mero\s+da\s+Guia\s*[:\-]?\s*(\d{4,})", r"\bGuia\s*(?:n[º°o.]*)?\s*[:\-]\s*(\d{4,})"])
+    # O numero da guia no CRM e o "Nº Guia no Prestador" (impresso no topo, a
+    # direita: "2- N° Guia no Prestador: 12345678"). Decisao da gestao,
+    # 22/12/2026. Sem ele, NENHUM outro numero entra no lugar: ate 22/12 o robo
+    # caia em "Numero da Guia"/id da URL e gravava um id interno do portal
+    # (1018xxxxx), que a Pesquisa de Guias nunca acha. Sem numero, o servidor
+    # grava a guia em analise e pede o numero a recepcao.
+    numero_prestador = achar([
+        r"N[º°o]?\.?\s*(?:da\s+)?Guia\s+(?:no\s+|do\s+|na\s+)?Prestador\s*[:\-]?\s*(\d{4,})",
+        r"Guia\s+(?:no\s+|do\s+)?Prestador\s*[:\-]?\s*(\d{4,})",
+    ])
     senha = achar([r"\bSenha\s*[:\-]?\s*([A-Z0-9]{4,})"])
-    m_id = re.search(r"[?&]id=(\d{5,})", page.url)
-    numero = numero_operadora or numero_generico or numero_prestador or senha or (m_id.group(1) if m_id else None)
+    numero = numero_prestador
 
     data_aut = _data_iso(achar([r"Data\s+(?:da|de)\s+Autoriza[çc][ãa]o\s*[:\-]?\s*(\d{2}/\d{2}/\d{4})"]) or "")
     validade = _data_iso(achar([

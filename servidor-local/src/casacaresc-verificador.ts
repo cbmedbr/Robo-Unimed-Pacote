@@ -162,12 +162,14 @@ async function aplicar(job: JobCasa, r: ResultadoCasa): Promise<void> {
       const dia = emissao.split("-").reverse().join("/");
       const nota =
         `Casacaresc: autorizada pela operadora em ${dia} (checagem automática).` +
+        (r.numero_operadora ? ` Nº da guia na operadora ${r.numero_operadora}.` : "") +
         (recados.length ? ` Conferir no portal: ${recados.join("; ")}.` : "");
       const { error: errGuia } = await supabase
         .from("guias")
         .update({
           status: "ativa",
-          ...(r.numero_operadora ? { codigo_guia: r.numero_operadora } : {}),
+          // codigo_guia fica o Nº Guia no Prestador (decisão de 22/12/2026); o
+          // da operadora vai só na observação.
           data_emissao: emissao,
           mes_utilizacao: emissao.slice(0, 8) + "01",
           data_validade: validade,

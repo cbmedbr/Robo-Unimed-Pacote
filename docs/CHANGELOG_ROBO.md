@@ -4,6 +4,21 @@
 
 ---
 
+## 22/12/2026
+
+### Casacaresc: número da guia no CRM passa a ser o "Nº Guia no Prestador"
+**Arquivos:** `robo-casacaresc/robo.py`, `servidor-local/src/casacaresc-guia.ts` (novo),
+`servidor-local/src/casacaresc-guia.test.ts` (novo), `servidor-local/src/executor.ts`,
+`servidor-local/src/casacaresc-verificador.ts`, `servidor-local/package.json`, `docs/DOCUMENTACAO_ROBO.md`
+- Regra definida pelo responsável: o `codigo_guia` é o Nº Guia no Prestador (8 dígitos, topo à direita da guia
+  impressa). O Nº da guia na operadora e a senha vão só na observação da guia.
+- `ler_recibo` não usa mais número reserva ("Número da Guia" ou `id=` da URL). Esse reserva gravou 16 guias
+  com número errado, que a checagem de 4h não achava.
+- Autorizada sem número lido: a guia entra `em_analise` com recado e o job leva `NUMERO_NAO_LIDO`. Antes, o
+  banco recusava a guia `ativa` sem número (`GUIA_DB_ERRO`) e ela sumia do CRM: 13 jobs de 17 a 26/11.
+- A checagem de 4h não troca mais o número pelo da operadora quando a guia é autorizada.
+- Testes: `npm test` 15/15; `tsc --noEmit` sem erro. **Não testado no portal:** falta o print do recibo.
+
 ## 21/12/2026
 
 ### Unimed: código ABA novo preenche "Ds. Genérico" e "Vl. Genérico"

@@ -872,7 +872,7 @@ Robô **Python + Playwright** em `robo-casacaresc/`, disparado pelo mesmo servid
   novo e duplicar a guia).
 - **Resultado:** mesmo contrato `=== RESULTADO ===` do robô TypeScript. Sem número legível na tela,
   devolve sucesso com `observacao` pedindo conferência do comprovante.
-- **Guia no CRM:** `codigo_guia` = número lido, `sessoes_autorizadas` = Qtde. Aut. lida (senão a pedida),
+- **Guia no CRM:** `codigo_guia` = **Nº Guia no Prestador** (8 dígitos, topo à direita da guia impressa), `sessoes_autorizadas` = Qtde. Aut. lida (senão a pedida),
   `data_emissao` = data da autorização lida (senão hoje), `data_validade` = validade lida (senão +60 dias).
 - **Preparo por PC:** `sistema/iniciar-servidor.bat` chama `robo-casacaresc/preparar.bat` (pip install e
   senha uma vez, em `robo-casacaresc/.env`). Nunca bloqueia o servidor. Sem `.env`, o job falha com
@@ -886,8 +886,10 @@ Robô **Python + Playwright** em `robo-casacaresc/`, disparado pelo mesmo servid
   Prestador a partir da data da solicitação, clica Pesquisar e lê a linha (Situação e Nº Guia
   Operadora). Situação: "Autorizada" → APROVADO; "Negada/Indeferida/Cancelada" → NEGADA; o resto
   (ex.: "Em análise") → EM_ANALISE.
-- No CRM: `codigo_guia` = Nº Guia Operadora (senão o do prestador); `numero_guia_unimed` do job = Nº Guia
-  Prestador (chave da checagem). EM_ANALISE gera job `sucesso_em_analise` e guia `em_analise`; o CRM
+- No CRM: `codigo_guia` = Nº Guia no Prestador (desde 22/12/2026; antes era o Nº Guia Operadora);
+  `numero_guia_unimed` do job = Nº Guia Prestador (chave da checagem). O Nº Guia Operadora e a senha vão
+  só nas observações da guia: "Casacaresc: Nº da guia na operadora X, senha Y."
+  Regra em `servidor-local/src/casacaresc-guia.ts`. EM_ANALISE gera job `sucesso_em_analise` e guia `em_analise`; o CRM
   tira o paciente da Renovação, mostra a guia no Acompanhamento e bloqueia novo pedido enquanto isso.
 - **Checagem:** `servidor-local/src/casacaresc-verificador.ts`, chamada no início de
   `verificarJobsEmAnalise` (cron de 4h e botão "verificar todas") e por `verificarUmaGuia` quando o job é
@@ -899,7 +901,8 @@ Robô **Python + Playwright** em `robo-casacaresc/`, disparado pelo mesmo servid
   de quem usava o PC a cada 4h e, se a janela era fechada, a guia voltava `ERRO` "browser has been closed".
 - **Autorizada depois (19/11/2026):** o robô abre a guia pelo link de ver da linha (número da guia ou
   visualizar/detalhe; nunca clica em botão da linha) e lê data da autorização, validade e Qtde. Aut. com
-  o mesmo `ler_recibo` da autorização. A guia vira `ativa` com: `codigo_guia` = Nº Guia Operadora,
+  o mesmo `ler_recibo` da autorização. A guia vira `ativa` com: `codigo_guia` = Nº Guia no Prestador (o
+  da operadora vai para a observação),
   `data_emissao` = data da autorização (sem leitura: dia da checagem), `mes_utilizacao` = mês dela,
   `data_validade` = a lida ou +60 dias, `sessoes_autorizadas` = a lida (sem leitura: a pedida). O que
   não foi lido vira recado "Conferir no portal" nas observações da guia. Com a guia `ativa`, o gatilho
@@ -907,6 +910,13 @@ Robô **Python + Playwright** em `robo-casacaresc/`, disparado pelo mesmo servid
 - **PC sem a senha do portal (19/11/2026):** `--verificar` devolve `SEM_SENHA` sem abrir navegador e o
   servidor não grava nada. Antes esse PC gravava "Senha do portal Casacaresc não configurada" na guia a
   cada 4h e a checagem não andava. No botão manual, a resposta é a instrução de abrir o `iniciar.bat`.
+- **Número não lido (22/12/2026):** o `ler_recibo` só aceita o rótulo "Nº Guia no Prestador" (ou "Guia
+  Prestador"). Não há mais número reserva: até 21/12 ele pegava "Número da Guia" ou o `id=` da URL, que não
+  é o número da guia, e gravou 16 guias com número errado (ex.: 1018xxxxx). Se o portal autorizou e o
+  número não veio, a guia entra `em_analise` sem número, o job leva `erro_codigo = NUMERO_NAO_LIDO` e a
+  observação diz para pegar o número na guia impressa e não pedir de novo. Antes disso a guia `ativa` sem
+  número batia na regra `guias_ativa_requer_codigo` e o job ficava "sucesso" com `GUIA_DB_ERRO`, sem guia
+  no CRM (13 jobs de 17 a 26/11).
 - **Continua em análise:** limpa `erro_codigo`/`erro_mensagem` velhos do job (recado de checagem que falhou).
 - **Retorno do botão manual:** `POST /verificar/:jobId` devolve `situacao` (APROVADO, NEGADA, EM_ANALISE,
   NAO_ENCONTRADA, ERRO, SEM_SENHA) e `situacao_texto`, para o CRM dizer o resultado.

@@ -20,6 +20,7 @@ import { operadoraDoJob, COMANDO_POR_OPERADORA, type Operadora } from "./operado
 import { jobParaInputScSaude, ErroPreparoScSaude } from "./scsaude-job.js";
 import { calcularCicloMensal } from "./ciclo.js";
 import { recusaDoPedido } from "./codigoAba.js";
+import { guiaCasacarescDoResultado } from "./casacaresc-guia.js";
 import {
   jobParaInputCasacaresc,
   ErroPreparoCasacaresc,
@@ -594,9 +595,16 @@ async function atualizarJobComResultado(
     //   APROVADO → guias.status = 'ativa' (uso normal)
     //   EM_ANALISE  → guias.status = 'em_analise' (aguardando aprovação Unimed)
     //   NEGADA      → guias.status = 'negada' (Unimed recusou)
+    // Casacaresc (22/12/2026): o código da guia é o Nº Guia no Prestador. Sem
+    // ele a guia não pode ser `ativa` (o banco recusa e ela sumia do CRM):
+    // entra em análise com o recado para a recepção preencher o número.
+    const guiaCasa = operadoraDoJob(job) === "casacaresc"
+      ? guiaCasacarescDoResultado(resultado, negada)
+      : null;
+
     const statusGuia: "ativa" | "em_analise" | "negada" = negada
       ? "negada"
-      : emAnalise
+      : emAnalise || guiaCasa?.forcarEmAnalise
         ? "em_analise"
         : "ativa";
 
@@ -708,9 +716,9 @@ async function atualizarJobComResultado(
     const { data: novaGuia, error: guiaErr } = await supabase
       .from("guias")
       .insert({
-        // Casacaresc: o código da guia é o Nº Guia Operadora; o Nº Guia
-        // Prestador fica no job (é por ele que a checagem de 4h pesquisa).
-        codigo_guia: (ehCasacaresc && resultado.numero_operadora) || resultado.numero_guia || null,
+        // Casacaresc: o código da guia é o Nº Guia no Prestador (decisão da
+        // gestão, 22/12/2026), o mesmo que a checagem de 4h pesquisa no portal.
+        codigo_guia: guiaCasa ? guiaCasa.codigo : resultado.numero_guia || null,
         paciente_id: job.paciente_id,
         medico_id: job.medico_id_snapshot,
         plano_saude_id: job.plano_saude_id_snapshot,
@@ -733,7 +741,9 @@ async function atualizarJobComResultado(
         // A observação do robô vem primeiro: hoje ela é o recado da guia em
         // análise do SC Saúde, que é o único jeito de quem abrir a guia no CRM
         // saber que falta a auditoria decidir e onde achá-la no portal.
-        ...(resultado.observacao
+        ...(guiaCasa && (guiaCasa.notas.length || resultado.observacao)
+          ? { observacoes: [...guiaCasa.notas, resultado.observacao].filter(Boolean).join("\n") }
+          : resultado.observacao
           ? { observacoes: resultado.observacao }
           : negada
             ? { observacoes: "Guia negada automaticamente pelo portal Unimed" }
@@ -831,6 +841,10 @@ async function atualizarJobComResultado(
                 `Autorização parcial: pedimos ${job.procedimento_quantidade} sessões, ` +
                 `a Unimed liberou ${autorizadoPeloPortal}. Guia criada com o autorizado.`,
             }
+          : {}),
+        // Casacaresc autorizada sem número: a tela do CRM mostra o que fazer.
+        ...(guiaCasa?.erroCodigo
+          ? { erro_codigo: guiaCasa.erroCodigo, erro_mensagem: guiaCasa.notas[0] }
           : {}),
         concluido_em: new Date().toISOString(),
         duracao_ms: resultado.duracao_ms,
