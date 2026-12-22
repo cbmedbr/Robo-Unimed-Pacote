@@ -19,7 +19,10 @@
 1. **Na execução de sessão, sempre "Finalizar parcial" + "Confirmar a sessão".**
    Nunca clicar em **"Gravar e finalizar"** (`#Button_Submit`). O botão correto é `#Button_Parcial`.
 2. **A data registrada é sempre a data exata em que a sessão foi realizada** — nunca a data de hoje,
-   nunca a data em que o robô rodou. Vale para os dois fluxos de execução.
+   nunca a data em que o robô rodou. Vale para os dois fluxos de execução. Por padrão é a data da agenda
+   do CRM. **Desde 22/12/2026** (decisão da gestão), quando o psicólogo atendeu em outro dia e não mudou a
+   agenda, a equipe pode trocar no CRM a data que vai para o plano ("Alterar data no plano"): no máximo
+   30 dias antes ou depois da agenda e nunca depois de hoje. O robô grava essa data; o CRM mantém a da agenda.
 3. **Paciente intercâmbio não apresenta token.** A execução é feita direto pelo campo de data da série.
 4. **Paciente local apresenta token (QR Code)** antes de informar a data da sessão.
 5. **Filtro de busca da guia:** o campo *Data de atendimento* é sempre **apagado** (fica em branco) e a
@@ -58,7 +61,8 @@
 12. Na janela seguinte, clicar em **Confirmar a sessão**.
 
 > ⚠️ **Atenção:** nunca clicar em "Gravar e finalizar". O procedimento correto é *Finalizar parcial* →
-> *Confirmar a sessão*. E sempre usar a data exata em que a sessão foi realizada.
+> *Confirmar a sessão*. E sempre usar a data exata em que a sessão foi realizada (a da agenda ou a
+> trocada no CRM em "Alterar data no plano", invariante 2).
 
 ---
 

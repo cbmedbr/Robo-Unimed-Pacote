@@ -6,6 +6,19 @@
 
 ## 22/12/2026
 
+### Execução: data no plano diferente da agenda (até 30 dias)
+**Arquivos:** `servidor-local/src/data-plano.ts` (novo), `servidor-local/src/data-plano.test.ts` (novo),
+`servidor-local/src/index.ts`, `servidor-local/src/executor-sessao.ts`, `servidor-local/package.json`,
+`docs/FLUXOS_NEGOCIO.md` (invariante 2, com ok da gestão), `docs/DOCUMENTACAO_ROBO.md`
+- Pedido da gestão: o psicólogo às vezes atende em outro dia e não muda a agenda, e a equipe executava à
+  mão. Agora o CRM manda `data_realizacao_plano` e o robô grava essa data no portal, com o horário da
+  agenda. O CRM continua com a data da agenda em `data_execucao` e guarda a troca à parte.
+- Limite de 30 dias da agenda e nunca depois de hoje, conferido no banco do CRM ao criar o job.
+- GEAP: o robô não muda, porque o CRM já manda as datas trocadas em `datas_execucao`.
+- `/health` anuncia `recursos: ["data_plano"]`; o CRM recusa a data trocada se o PC ainda roda o servidor antigo.
+- Testes: `npm test` 19/19; `tsc --noEmit` sem erro. **Não testado no portal.** Paciente local com QR Code:
+  a documentação diz que o portal pode gravar a data da leitura do QR; conferir na primeira execução.
+
 ### Casacaresc: número da guia no CRM passa a ser o "Nº Guia no Prestador"
 **Arquivos:** `robo-casacaresc/robo.py`, `servidor-local/src/casacaresc-guia.ts` (novo),
 `servidor-local/src/casacaresc-guia.test.ts` (novo), `servidor-local/src/executor.ts`,
