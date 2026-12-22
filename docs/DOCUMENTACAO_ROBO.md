@@ -370,6 +370,8 @@ em produção — sem ela o insert falharia.
   hoje (P0001 → 409 com a mensagem). O robô recebe em `data_execucao` a data do plano com o horário da
   agenda (`servidor-local/src/data-plano.ts`). Ao concluir, `agendamentos.data_execucao` segue a da agenda
   e a troca vai em `agendamentos.data_realizacao_plano` (+ `_por`). Sem troca, nada muda.
+  O `/health` anuncia `recursos: ["data_plano"]`: com data trocada, o CRM só dispara se o servidor do PC
+  anunciar esse recurso (servidor antigo ignoraria a data e gravaria a da agenda sem avisar).
 
 - **`guia.codigo`** — o robô digita no filtro do portal para achar a guia.
 - **`guia.id`** (desde 26/08/2026) — a guia escolhida no CRM. O servidor grava em `agendamentos.guia_id` ao concluir e no job (`unimed_execucao_jobs.guia_id`). **Antes só o código ia:** o servidor terminava, relia `agendamentos.guia_id` — o que já estava lá, ou o que o gatilho `trg_vincular_guia_ao_executar` preenchia sozinho — e creditava `sessoes_executadas` naquela guia. A guia aberta no portal e a debitada no CRM podiam ser diferentes.

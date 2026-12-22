@@ -118,6 +118,8 @@ app.get("/health", (_req, res) => {
     verificacao_automatica: config.verificacaoAutomatica,
     somente_geap: config.somenteGeap,
     robos: ["autorizacao", "execucao"],
+    // O CRM só manda data trocada para o plano a servidor que a entende (22/12/2026).
+    recursos: ["data_plano"],
   });
 });
 

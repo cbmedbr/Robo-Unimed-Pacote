@@ -15,6 +15,7 @@
   agenda. O CRM continua com a data da agenda em `data_execucao` e guarda a troca à parte.
 - Limite de 30 dias da agenda e nunca depois de hoje, conferido no banco do CRM ao criar o job.
 - GEAP: o robô não muda, porque o CRM já manda as datas trocadas em `datas_execucao`.
+- `/health` anuncia `recursos: ["data_plano"]`; o CRM recusa a data trocada se o PC ainda roda o servidor antigo.
 - Testes: `npm test` 19/19; `tsc --noEmit` sem erro. **Não testado no portal.** Paciente local com QR Code:
   a documentação diz que o portal pode gravar a data da leitura do QR; conferir na primeira execução.
 
