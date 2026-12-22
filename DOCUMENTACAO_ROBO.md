@@ -999,5 +999,16 @@ modelo: `casacaresc-payload.exemplo.json`) ou montado de um job real com `npm ru
 `servidor-local`). Vai até o Resumo e para antes do Salvar; mostra guia achada, linhas preenchidas/apagadas,
 executante e se o botão Salvar seria achado, sem clicar. Testes: `npm run test:casacaresc` e `npm test` (servidor).
 
-**Seletores ainda não validados no portal real** (escritos pelos rótulos e pelo robô Python): menu, tabela de itens,
-lixeira, anexo. O primeiro ensaio com a senha real serve para ajustá-los.
+**Validado no portal real (22/12/2026, ensaio até o Resumo):** login, Pesquisa de Guias (precisa clicar em
+Pesquisar; o Enter não busca), Gerar Cobrança, Atendimento, Itens (cada sessão é um bloco `table[ng-repeat*="termos"]`
+com campos `placeHolder.*`; a lixeira abre o modal "Sim, desejo remover"), Dados da Execução e Resumo. **Ainda NÃO
+validados** (só o Salvar real mostra): Detalhes da Guia (leitura do Nº Guia Prestador) e o anexo.
+
+**Achados do ensaio real:**
+- O portal recusa valor informado acima do "Vlr. Unit. Negociado" ("Valor informado não pode ser superior ao negociado").
+  Na guia do ensaio o negociado era R$ 0,06, então 83,66 não passa da tela de itens. É dado da tabela de preços do portal.
+- Contratado Executante só lista prestadores contratados (a clínica); a psicóloga não aparece, então fica o Luciano
+  (`luciano (psicóloga sem cadastro)`). A tela tem uma área "Profissionais Executantes > Incluir novo" que o robô não usa.
+- O Nº Guia Operadora/Senha da pesquisa não é o que o CRM guarda em `numero_guia_unimed`/`codigo_guia` (esses são o Nº Guia
+  no Prestador). O job do CRM precisa trazer o número da operadora.
+- Código do TEA: o robô de autorização usa 2250005286; 225000286 não aparece na pesquisa de procedimentos do portal.

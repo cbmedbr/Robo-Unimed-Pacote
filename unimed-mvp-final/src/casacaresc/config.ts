@@ -5,6 +5,9 @@ import { ErroCasacaresc } from "./tipos";
 import { linhaComCerquilhaSemAspas } from "./regras";
 
 dotenv.config();
+// A senha fica no servidor-local/.env (o mesmo que o servidor usa): o ensaio, que roda
+// da pasta do robô, também precisa enxergá-la. Não sobrescreve o que já veio do ambiente.
+dotenv.config({ path: path.resolve(__dirname, "..", "..", "..", "servidor-local", ".env") });
 
 export interface ConfigCasacaresc {
   email: string;

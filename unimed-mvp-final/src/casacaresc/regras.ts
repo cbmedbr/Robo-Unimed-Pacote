@@ -210,7 +210,7 @@ export interface LinhaPesquisa {
  */
 export function problemaDaGuiaPesquisada(linhas: LinhaPesquisa[], p: PayloadCasacaresc): string | null {
   if (linhas.length === 0) {
-    return `A pesquisa pelo número da guia da operadora não trouxe nenhuma guia (${p.guia.numero_guia_operadora}).`;
+    return `A pesquisa pelo número da guia da operadora não trouxe nenhuma guia.`;
   }
   if (linhas.length > 1) {
     return `A pesquisa trouxe ${linhas.length} guias; esperava exatamente 1. Parei para não escolher a errada.`;
