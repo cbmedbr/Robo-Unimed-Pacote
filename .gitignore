@@ -26,3 +26,4 @@ robo-casacaresc/.python-path
 # dados de paciente. Repositorio PUBLICO. So o exemplo ficticio vai pro git.
 unimed-mvp-final/ensaio/*
 !unimed-mvp-final/ensaio/payload.exemplo.json
+!unimed-mvp-final/ensaio/casacaresc-payload.exemplo.json

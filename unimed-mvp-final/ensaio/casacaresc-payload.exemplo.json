@@ -1,0 +1,15 @@
+{
+  "job_id": "ensaio-ficticio",
+  "operadora": "CASACARESC",
+  "tipo_robo": "execucao",
+  "guia": {
+    "numero_guia_operadora": "00000000",
+    "senha": "XXXXXX",
+    "numero_carteira": "00000000000000000",
+    "nome_beneficiario": "PACIENTE FICTICIO"
+  },
+  "procedimento": { "tipo": "tipico", "codigo": "50000470", "valor_unitario": 83.66 },
+  "profissional_executante": null,
+  "datas_execucao": ["01/12/2026", "08/12/2026"],
+  "anexo_guia": { "storage_bucket": "ficticio", "storage_path": "ficticio/guia.pdf", "nome_arquivo": "guia.pdf" }
+}

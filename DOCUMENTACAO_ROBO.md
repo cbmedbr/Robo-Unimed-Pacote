@@ -950,3 +950,54 @@ Navegador: o Chromium do Playwright; se não estiver instalado no PC, o Microsof
 recente, protocolo do alert, números das mensagens, nome, UF, total, trava anti-duplicação, payload) e
 `cd servidor-local && npm test` (marcador de números, nunca apagar número, trava, resultado, passo provável).
 Runner do próprio Node (`node:test`), sem dependência nova.
+
+---
+
+## 12. Robô Casacaresc — execução (faturamento) de guias SP/SADT (22/12/2026, em teste)
+
+Segundo robô da Casacaresc (o primeiro, Python, só **autoriza**). Este **fatura**: acha a guia já autorizada,
+gera a guia de cobrança, lança as datas realizadas, salva e anexa a guia assinada. Em TypeScript/Playwright,
+mesmo modelo do robô GEAP: `unimed-mvp-final/src/casacaresc/` (`executar.ts` orquestra, `fluxo.ts` mexe nas telas,
+`regras.ts` são as regras puras com testes, `portal.ts` ajudantes, `config.ts` credenciais, `ensaio.ts`).
+
+**Contrato com o CRM** (tabela `casacaresc_execucao_jobs`): o CRM chama `POST /casacaresc/executar {"jobIds":[...]}`.
+Fila própria, um job por vez; recusa job inexistente ou não pendente; job que já tem `numero_guia_cobranca`
+termina em erro no passo `retomada` sem abrir o navegador. O robô grava: `status`, `worker_id`, `pego_em`,
+`iniciado_em`, `concluido_em`, `duracao_ms`, `resultado`, `numero_guia_cobranca`, `anexo_enviado`, `erro_passo`,
+`erro_mensagem`. Payload: `guia{numero_guia_operadora,senha,numero_carteira,nome_beneficiario}`,
+`procedimento{tipo,codigo,valor_unitario}`, `profissional_executante|null`, `datas_execucao[]`, `anexo_guia`.
+
+**Validações antes de abrir o navegador:** datas dd/mm/aaaa reais, sem repetição e nenhuma no futuro (hora de
+Brasília); código x valor (50000470 = 83,66 tipico; 225000286 = 110,00 tea); anexo presente; o servidor ainda
+confere tipo (DOC, DOCX, JPEG, JPG, PNG, PDF, ZIP) e tamanho (até 15 MB) do arquivo baixado.
+
+**Fluxo no portal:** login → Pesquisar Guias > Pesquisa de Guias (Nº Guia Operadora/Senha) → exatamente 1 guia
+Autorizada, Solicit. SP/SADT, carteirinha do pedido → marcar e "Gerar Cobrança SP/SADT" → Tipo de Atendimento
+"Terapias", Indicação Acidente "Não acidente", Regime "Ambulatorial" (conferidos) → Itens Executados (CBO 251510,
+data, qtd 1, fator 1,00, valor unitário; sobras apagadas pela lixeira uma a uma conferindo a contagem; total de cada
+linha conferido) → Dados da Execução (Luciano, ou o profissional se houver exatamente 1 opção; senão Luciano e
+`resultado.executante = "luciano (psicóloga sem cadastro)"`) → Anexos (só Próximo) → Resumo (linhas, datas e Total
+Geral = n × valor; se não bater, NÃO salva) → Salvar ("Sair do site?" aceito) → Detalhes da Guia: lê o
+"Nº Guia Prestador" e **grava na hora** (marcador `@@CASACARESC_NUMEROS`) → Incluir Anexo > DOCUMENTO > arquivo > Incluir.
+
+**Passos de erro** (`erro_passo`): `retomada`, `validacao`, `login`, `pesquisar_guia`, `gerar_cobranca`, `atendimento`,
+`itens`, `executante`, `anexos_tela`, `resumo`, `salvar`, `detalhes_guia`, `anexo`. Alertas do navegador e mensagens
+da tela entram na `erro_mensagem`.
+
+**Lições da GEAP aplicadas:** o servidor abre o robô com o mesmo `tsx` que o ensaio usa; `__name` neutro no
+navegador (`addInitScript`); teste de regressão que barra caractere de controle escondido nos `.ts`; número da guia
+gravado no instante em que aparece; nunca clicar em Salvar fora de job real.
+
+**Credenciais:** as mesmas do robô de autorização — `CASACARESC_EMAIL`/`CASACARESC_SENHA` (se existirem no
+`servidor-local/.env`) ou `EMAIL`/`SENHA` do `robo-casacaresc/.env`. Nunca em log. Senha com `#` precisa de aspas.
+
+**PC de teste (`SOMENTE_GEAP=true`):** `/casacaresc/executar` e `/geap/executar` NÃO são bloqueadas (teste de
+regressão em `casacaresc-exec-regras.test.ts`); Unimed e SC Saúde continuam recusadas.
+
+**Ensaio:** `npm run casacaresc:ensaio` (em `unimed-mvp-final`), com `ensaio/casacaresc-payload.json` (fora do git;
+modelo: `casacaresc-payload.exemplo.json`) ou montado de um job real com `npm run casacaresc:montar-ensaio -- <id>` (em
+`servidor-local`). Vai até o Resumo e para antes do Salvar; mostra guia achada, linhas preenchidas/apagadas,
+executante e se o botão Salvar seria achado, sem clicar. Testes: `npm run test:casacaresc` e `npm test` (servidor).
+
+**Seletores ainda não validados no portal real** (escritos pelos rótulos e pelo robô Python): menu, tabela de itens,
+lixeira, anexo. O primeiro ensaio com a senha real serve para ajustá-los.

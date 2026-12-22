@@ -68,6 +68,9 @@ export const config = {
   // Execução GEAP faz 8 passos no portal (guia, lote, envio, recibo, anexo),
   // cada um com tempo máximo próprio no robô. 30 min cobre o caminho inteiro.
   geapTimeoutMs: parseInt(opcional("GEAP_TIMEOUT_MS", "1800000"), 10),
+  // Execução CASACARESC (SP/SADT): login, pesquisa, 5 telas, salvar e anexo. O
+  // login pode esperar uma pessoa resolver 2 fatores/captcha (até 7 min).
+  casacarescExecTimeoutMs: parseInt(opcional("CASACARESC_EXEC_TIMEOUT_MS", "2400000"), 10),
   // Checagem automática das guias em análise (cron de 4h, entra no portal da
   // Unimed). Padrão ligado: os PCs da recepção não mudam nada. Com "false" o
   // cron não inicia — PC de teste sem senha real da Unimed não pode tentar
