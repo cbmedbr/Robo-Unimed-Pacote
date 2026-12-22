@@ -78,17 +78,17 @@ export async function pesquisarGuia(page: Page, p: PayloadCasacaresc, config: Co
   const campo = await campoDoRotulo(page, /N[º°o]?\.?\s*Guia\s+Operadora\s*\/\s*Senha/i, "input").catch(() => {
     throw new ErroCasacaresc(passo, 'Não achei o campo "Nº Guia Operadora/Senha" na Pesquisa de Guias.');
   });
-  const numero = p.guia.numero_guia_operadora.trim();
+  const senha = p.guia.senha.trim();
   await campo.click();
   await campo.fill("");
-  await campo.fill(numero);
+  await campo.fill(senha);
   // Clica em Pesquisar (o Enter sozinho não disparou a busca neste portal).
   const pesquisar = botaoPorTexto(page, /^\s*Pesquisar\s*$/i, "Pesquisar").first();
   if (await pesquisar.isVisible().catch(() => false)) await pesquisar.click();
   else await campo.press("Enter");
   await esperarPostback(page, config);
 
-  const linhas = linhasDaPesquisa(page, numero);
+  const linhas = linhasDaPesquisa(page, senha);
   // Espera a lista (ou a mensagem de "nenhum resultado") aparecer.
   const limite = Date.now() + 20000;
   while (Date.now() < limite) {
@@ -106,7 +106,7 @@ export async function pesquisarGuia(page: Page, p: PayloadCasacaresc, config: Co
   if (problema) throw new ErroCasacaresc(passo, problema);
   return {
     marcar: async () => {
-      const linha = linhasDaPesquisa(page, numero).first();
+      const linha = linhasDaPesquisa(page, senha).first();
       const caixa = linha.locator("input[type=checkbox], input[type=radio]").first();
       if ((await caixa.count()) > 0) await caixa.check({ timeout: config.acaoTimeoutMs });
       else await linha.click();
@@ -234,6 +234,7 @@ const CAMPOS_ITEM = {
   data: "placeHolder.DataRealizacao",
   fator: "placeHolder.FatorReducaoAcrescimo",
   valorUnitario: "placeHolder.ValorUnitarioInformado",
+  negociado: "placeHolder.ValorUnitarioNegociado",
   valorTotal: "placeHolder.ValorInformadoTotal",
   codigo: "placeHolder.Codigo",
 } as const;
@@ -275,9 +276,22 @@ async function preencherCampoItem(page: Page, config: ConfigCasacaresc, indice: 
       // campo recriado no meio do recarregamento: tenta de novo
     }
     await esperarPostback(page, config);
-    if (valorConfere(await lerCampo(campoItem(page, indice, campo)), valor)) return;
+    const atual = await lerCampo(campoItem(page, indice, campo));
+    // Data: tem que ficar exatamente dd/mm/aaaa, sem sobra da máscara.
+    if (campo === "data" ? atual.trim() === valor : valorConfere(atual, valor)) return;
   }
   throw new ErroCasacaresc("itens", `Linha ${indice + 1}: o campo "${rotulo}" não ficou com "${valor}" depois de 3 tentativas.`);
+}
+
+async function lerNegociado(page: Page, indice: number): Promise<number | null> {
+  return lerValorBR(await lerCampo(campoItem(page, indice, "negociado")));
+}
+
+async function conferirQuantidadeEFator(page: Page, indice: number): Promise<void> {
+  const qtd = await lerCampo(campoItem(page, indice, "quantidade"));
+  const fator = await lerCampo(campoItem(page, indice, "fator"));
+  if (!valorConfere(qtd, "1")) throw new ErroCasacaresc("itens", `Linha ${indice + 1}: a Quantidade veio "${qtd}" no portal, esperado 1. Não corrigi.`);
+  if (!valorConfere(fator, "1,00")) throw new ErroCasacaresc("itens", `Linha ${indice + 1}: o Fator Red/Acresc veio "${fator}" no portal, esperado 1,00. Não corrigi.`);
 }
 
 async function escolherCbo(page: Page, config: ConfigCasacaresc, indice: number): Promise<void> {
@@ -342,12 +356,29 @@ export async function preencherItens(page: Page, p: PayloadCasacaresc, config: C
   const problema = problemaDasLinhasDoPortal(linhasPortal, p);
   if (problema) throw new ErroCasacaresc(passo, problema);
 
+  // Quantidade e Fator já vêm 1 e 1,00: só confere (nunca digita nem corrige).
+  for (let i = 0; i < n; i++) await conferirQuantidadeEFator(page, i);
+
+  // Em cada linha usada: a) CBO, b) Data Realização, c) Vlr. Unit. Inform. — e lê o negociado depois de cada uma.
+  const valorPedido = p.procedimento.valor_unitario;
   for (let i = 0; i < n; i++) {
+    const log: string[] = [];
+    const registrar = async (acao: string, depoisDe: string) => {
+      const neg = await lerNegociado(page, i);
+      log.push(`depois ${depoisDe} = ${neg === null ? "?" : formatarValorBR(neg)}`);
+      if (neg !== null && neg > 0.005 && neg < valorPedido - 0.005) {
+        console.log(`[casacaresc] negociado linha ${i + 1}: ${log.join("; ")}`);
+        throw new ErroCasacaresc(passo, `Linha ${i + 1}: o Vlr. Unit. Negociado do portal ficou ${formatarValorBR(neg)} (menor que o valor do pedido, ${unit}) depois de ${acao}. Parei sem corrigir.`);
+      }
+    };
+    log.push(`antes = ${(await lerNegociado(page, i)) === null ? "?" : formatarValorBR((await lerNegociado(page, i))!)}`);
     await escolherCbo(page, config, i);
+    await registrar("escolher o CBO", "do CBO");
     await preencherCampoItem(page, config, i, "data", "Data Realização", p.datas_execucao[i]);
-    await preencherCampoItem(page, config, i, "quantidade", "Quantidade", "1");
-    await preencherCampoItem(page, config, i, "fator", "Fator Red/Acresc", "1,00");
+    await registrar("digitar a data", "da data");
     await preencherCampoItem(page, config, i, "valorUnitario", "Vlr. Unit. Inform.", unit);
+    await registrar("digitar o valor", "do valor");
+    console.log(`[casacaresc] negociado linha ${i + 1}: ${log.join("; ")}`);
   }
 
   let apagadas = 0;
@@ -530,7 +561,7 @@ export async function salvarEEsperarDetalhes(
   }
   // Número gravado na hora: é a trava contra duplicação.
   await onNumero(detalhes.numeroPrestador);
-  const problema = problemaDosDetalhes(detalhes, p.guia.numero_guia_operadora);
+  const problema = problemaDosDetalhes(detalhes, [p.guia.numero_guia_prestador, p.guia.senha]);
   if (problema) throw new ErroCasacaresc("detalhes_guia", `${problema} A guia de cobrança ${detalhes.numeroPrestador} foi criada: confira no portal.`);
   return detalhes.numeroPrestador;
 }

@@ -18,8 +18,10 @@ export interface PayloadCasacaresc {
   operadora: "CASACARESC";
   tipo_robo: "execucao";
   guia: {
-    numero_guia_operadora: string;
+    /** SENHA da guia (campo 5 da guia TISS). Obrigatória: vai no campo "Nº Guia Operadora/Senha" da pesquisa. */
     senha: string;
+    /** Opcional: se vier, a coluna Nº Guia Prestador da lista tem que bater. */
+    numero_guia_prestador?: string;
     numero_carteira: string;
     nome_beneficiario: string;
   };

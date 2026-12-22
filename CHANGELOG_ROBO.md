@@ -15,6 +15,9 @@ Novo comando `casacaresc-executar` e rota `POST /casacaresc/executar`: fatura a 
 lança as datas, salva, anexa a guia assinada). Número da guia de cobrança gravado na hora; job com número não roda de novo
 (passo `retomada`). Rota liberada no PC de teste (`SOMENTE_GEAP`). Ensaio `npm run casacaresc:ensaio` para antes do Salvar.
 
+Ajustes dos ensaios reais: pesquisa pela **senha** da guia (`guia.senha` obrigatória; `numero_guia_prestador` opcional), sem mexer em datas/filtros;
+itens só com CBO, data e valor (Quantidade/Fator só conferidos); log do Vlr. Unit. Negociado depois de cada ação.
+
 ---
 
 ## 08/12/2026

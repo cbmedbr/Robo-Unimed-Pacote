@@ -964,17 +964,17 @@ mesmo modelo do robô GEAP: `unimed-mvp-final/src/casacaresc/` (`executar.ts` or
 Fila própria, um job por vez; recusa job inexistente ou não pendente; job que já tem `numero_guia_cobranca`
 termina em erro no passo `retomada` sem abrir o navegador. O robô grava: `status`, `worker_id`, `pego_em`,
 `iniciado_em`, `concluido_em`, `duracao_ms`, `resultado`, `numero_guia_cobranca`, `anexo_enviado`, `erro_passo`,
-`erro_mensagem`. Payload: `guia{numero_guia_operadora,senha,numero_carteira,nome_beneficiario}`,
+`erro_mensagem`. Payload: `guia{senha (obrigatória, campo 5 TISS; é o que a pesquisa usa), numero_guia_prestador (opcional; só confere na lista), numero_carteira, nome_beneficiario}`,
 `procedimento{tipo,codigo,valor_unitario}`, `profissional_executante|null`, `datas_execucao[]`, `anexo_guia`.
 
 **Validações antes de abrir o navegador:** datas dd/mm/aaaa reais, sem repetição e nenhuma no futuro (hora de
 Brasília); código x valor (50000470 = 83,66 tipico; 225000286 = 110,00 tea); anexo presente; o servidor ainda
 confere tipo (DOC, DOCX, JPEG, JPG, PNG, PDF, ZIP) e tamanho (até 15 MB) do arquivo baixado.
 
-**Fluxo no portal:** login → Pesquisar Guias > Pesquisa de Guias (Nº Guia Operadora/Senha) → exatamente 1 guia
+**Fluxo no portal:** login → Pesquisar Guias > Pesquisa de Guias (preenche SÓ o campo **Nº Guia Operadora/Senha** com a senha da guia e clica em Pesquisar; datas e demais filtros ficam como o portal preenche) → exatamente 1 guia
 Autorizada, Solicit. SP/SADT, carteirinha do pedido → marcar e "Gerar Cobrança SP/SADT" → Tipo de Atendimento
 "Terapias", Indicação Acidente "Não acidente", Regime "Ambulatorial" (conferidos) → Itens Executados (CBO 251510,
-data, qtd 1, fator 1,00, valor unitário; sobras apagadas pela lixeira uma a uma conferindo a contagem; total de cada
+data, valor unitário — Quantidade e Fator já vêm 1 e 1,00, o robô só confere; sobras apagadas pela lixeira uma a uma conferindo a contagem; total de cada
 linha conferido) → Dados da Execução (Luciano, ou o profissional se houver exatamente 1 opção; senão Luciano e
 `resultado.executante = "luciano (psicóloga sem cadastro)"`) → Anexos (só Próximo) → Resumo (linhas, datas e Total
 Geral = n × valor; se não bater, NÃO salva) → Salvar ("Sair do site?" aceito) → Detalhes da Guia: lê o
@@ -1009,6 +1009,7 @@ validados** (só o Salvar real mostra): Detalhes da Guia (leitura do Nº Guia Pr
   Na guia do ensaio o negociado era R$ 0,06, então 83,66 não passa da tela de itens. É dado da tabela de preços do portal.
 - Contratado Executante só lista prestadores contratados (a clínica); a psicóloga não aparece, então fica o Luciano
   (`luciano (psicóloga sem cadastro)`). A tela tem uma área "Profissionais Executantes > Incluir novo" que o robô não usa.
-- O Nº Guia Operadora/Senha da pesquisa não é o que o CRM guarda em `numero_guia_unimed`/`codigo_guia` (esses são o Nº Guia
-  no Prestador). O job do CRM precisa trazer o número da operadora.
+- **Mudança de contrato (22/12/2026):** a pesquisa é pela **senha da guia** (`guia.senha`, obrigatória; sem ela o pedido é recusado antes de abrir o navegador). `guia.numero_guia_prestador` é opcional e, se vier, o Nº Guia Prestador da lista tem que bater. O robô não mexe em datas nem em outros filtros da pesquisa.
+- 2º ensaio (valor real 83,66, sem ajuste): a pesquisa pela senha achou 1 guia Autorizada; chegou ao Resumo com 2 linhas, CBO 251510, 83,66 em cada, total 167,32, CNES e botão Salvar. O Vlr. Unit. Negociado lido ficou 0,00 (campo sem valor; o portal não recusou), então o diagnóstico só para se ficar entre 0 e o valor do pedido.
+- Itens: o robô só faz CBO, Data Realização e Vlr. Unit. Inform. (Quantidade e Fator já vêm 1 e 1,00; só confere). Lê o Vlr. Unit. Negociado depois de cada ação e para se ficar entre 0 e o valor do pedido.
 - Código do TEA: o robô de autorização usa 2250005286; 225000286 não aparece na pesquisa de procedimentos do portal.

@@ -97,7 +97,7 @@ export function problemasDoPayload(p: PayloadCasacaresc | null | undefined, agor
   if (p.operadora !== "CASACARESC") out.push(`Operadora do pedido é "${p.operadora}", não CASACARESC.`);
   if (p.tipo_robo !== "execucao") out.push(`tipo_robo do pedido é "${p.tipo_robo}", não execucao.`);
 
-  if (!String(p.guia?.numero_guia_operadora ?? "").trim()) out.push("Pedido sem o número da guia da operadora (guia.numero_guia_operadora).");
+  if (!String(p.guia?.senha ?? "").trim()) out.push("Pedido sem a senha da guia autorizada (guia.senha): é a chave da pesquisa.");
   if (!String(p.guia?.numero_carteira ?? "").replace(/\D/g, "")) out.push("Pedido sem a carteirinha do beneficiário (guia.numero_carteira).");
 
   const codigo = String(p.procedimento?.codigo ?? "").trim();
@@ -210,7 +210,7 @@ export interface LinhaPesquisa {
  */
 export function problemaDaGuiaPesquisada(linhas: LinhaPesquisa[], p: PayloadCasacaresc): string | null {
   if (linhas.length === 0) {
-    return `A pesquisa pelo número da guia da operadora não trouxe nenhuma guia.`;
+    return `A pesquisa pelo número da guia da operadora não trouxe nenhuma guia (senha do pedido, datas limpas).`;
   }
   if (linhas.length > 1) {
     return `A pesquisa trouxe ${linhas.length} guias; esperava exatamente 1. Parei para não escolher a errada.`;
@@ -223,6 +223,10 @@ export function problemaDaGuiaPesquisada(linhas: LinhaPesquisa[], p: PayloadCasa
   }
   if (!/SOLICIT/.test(texto) || !/SP\s*\/?\s*SADT/.test(texto)) {
     return 'A guia achada não é do tipo "Solicit. SP/SADT".';
+  }
+  const pedidoPrestador = String(p.guia.numero_guia_prestador ?? "").replace(/\D/g, "");
+  if (pedidoPrestador && !cel.some((c) => c.replace(/\D/g, "") === pedidoPrestador)) {
+    return "O Nº Guia Prestador da lista não bate com o do pedido.";
   }
   const carteira = String(p.guia.numero_carteira).replace(/\D/g, "");
   if (!texto.replace(/\D/g, "").includes(carteira)) {
@@ -299,11 +303,11 @@ export function lerDetalhesGuia(texto: string): DetalhesGuia {
 }
 
 /** A tela é de guia de cobrança e a solicitação é a guia pesquisada? Devolve o problema ou null. */
-export function problemaDosDetalhes(d: DetalhesGuia, numeroGuiaOperadora: string): string | null {
+export function problemaDosDetalhes(d: DetalhesGuia, numerosDaGuia: (string | undefined)[]): string | null {
   if (!d.numeroPrestador) return 'Não achei o "Nº Guia Prestador" na tela Detalhes da Guia.';
   if (!d.temDadosPagamento) return 'A tela não mostra "Dados do Pagamento": não parece uma guia de cobrança.';
-  const pedida = String(numeroGuiaOperadora).replace(/\D/g, "");
-  if (d.numeroSolicitacao && d.numeroSolicitacao.replace(/\D/g, "") !== pedida) {
+  const pedidas = numerosDaGuia.map((n) => String(n ?? "").replace(/\D/g, "")).filter(Boolean);
+  if (pedidas.length && d.numeroSolicitacao && !pedidas.includes(d.numeroSolicitacao.replace(/\D/g, ""))) {
     return `O "Nº Guia de Solicitação" da tela (${d.numeroSolicitacao}) não é a guia pesquisada.`;
   }
   return null;

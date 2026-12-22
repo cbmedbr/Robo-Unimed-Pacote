@@ -3,8 +3,8 @@
   "operadora": "CASACARESC",
   "tipo_robo": "execucao",
   "guia": {
-    "numero_guia_operadora": "00000000",
     "senha": "XXXXXX",
+    "numero_guia_prestador": "00000000",
     "numero_carteira": "00000000000000000",
     "nome_beneficiario": "PACIENTE FICTICIO"
   },

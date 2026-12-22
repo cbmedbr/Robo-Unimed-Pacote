@@ -15,7 +15,7 @@ const payload = (): PayloadCasacaresc => ({
   job_id: "job-1",
   operadora: "CASACARESC",
   tipo_robo: "execucao",
-  guia: { numero_guia_operadora: "111222", senha: "ABC123", numero_carteira: "0001234567890", nome_beneficiario: "FULANO DE TESTE" },
+  guia: { senha: "ABC123", numero_carteira: "0001234567890", nome_beneficiario: "FULANO DE TESTE" },
   procedimento: { tipo: "tipico", codigo: "50000470", valor_unitario: 83.66 },
   profissional_executante: null,
   datas_execucao: ["01/12/2026", "08/12/2026"],
@@ -48,6 +48,15 @@ test("datas: formato, futuro, inexistente e repetida", () => {
   const hoje = payload();
   hoje.datas_execucao = [hojeBrasilia(agora)];
   assert.deepEqual(problemasDoPayload(hoje, agora), []);
+});
+
+test("sem a senha o pedido é recusado; o Nº Guia Prestador é opcional", () => {
+  const p = payload();
+  assert.deepEqual(problemasDoPayload(p, agora), []);
+  p.guia.numero_guia_prestador = "333444";
+  assert.deepEqual(problemasDoPayload(p, agora), []);
+  p.guia.senha = " ";
+  assert.match(problemasDoPayload(p, agora).join(" "), /senha/);
 });
 
 test("sem anexo, sem datas e executante sem nome", () => {
@@ -91,13 +100,17 @@ test("marcador do número da guia de cobrança e trava anti-duplicação", () =>
 
 test("pesquisa: exatamente 1 guia, Autorizada, SP/SADT, carteirinha certa", () => {
   const p = payload();
-  const boa = { celulas: ["111222", "Autorizada", "Solicit. SP/SADT", "FULANO DE TESTE", "0001234567890"] };
+  const boa = { celulas: ["", "01/12/2026", "333444", "555666", "Autorizada", "Solicit. SP/SADT", "FULANO DE TESTE", "0001234567890"] };
   assert.equal(problemaDaGuiaPesquisada([boa], p), null);
+  // Nº Guia Prestador opcional: se vier, tem que bater com a coluna da lista.
+  assert.equal(problemaDaGuiaPesquisada([boa], { ...p, guia: { ...p.guia, numero_guia_prestador: "333444" } }), null);
+  assert.match(problemaDaGuiaPesquisada([boa], { ...p, guia: { ...p.guia, numero_guia_prestador: "999000" } })!, /Guia Prestador/);
+  assert.match(problemaDaGuiaPesquisada([{ celulas: ["777888", "Autorizada", "Solicit. SP/SADT", "0001234567890"] }], { ...p, guia: { ...p.guia, numero_guia_prestador: "333444" } })!, /Guia Prestador/);
   assert.match(problemaDaGuiaPesquisada([], p)!, /nenhuma guia/);
   assert.match(problemaDaGuiaPesquisada([boa, boa], p)!, /2 guias/);
-  assert.match(problemaDaGuiaPesquisada([{ celulas: ["Em análise", "Solicit. SP/SADT", "0001234567890"] }], p)!, /não está "Autorizada"/);
-  assert.match(problemaDaGuiaPesquisada([{ celulas: ["Autorizada", "Consulta", "0001234567890"] }], p)!, /SP\/SADT/);
-  assert.match(problemaDaGuiaPesquisada([{ celulas: ["Autorizada", "Solicit. SP/SADT", "9999999"] }], p)!, /outra carteirinha/);
+  assert.match(problemaDaGuiaPesquisada([{ celulas: ["333444", "Em análise", "Solicit. SP/SADT", "0001234567890"] }], p)!, /não está "Autorizada"/);
+  assert.match(problemaDaGuiaPesquisada([{ celulas: ["333444", "Autorizada", "Consulta", "0001234567890"] }], p)!, /SP\/SADT/);
+  assert.match(problemaDaGuiaPesquisada([{ celulas: ["333444", "Autorizada", "Solicit. SP/SADT", "9999999"] }], p)!, /outra carteirinha/);
 });
 
 test("linhas do portal: suficientes e do procedimento", () => {
@@ -127,10 +140,11 @@ test("Detalhes da Guia: lê o Nº Guia Prestador e confere a solicitação", () 
   const d = lerDetalhesGuia(texto);
   assert.equal(d.numeroPrestador, "778899");
   assert.equal(d.numeroSolicitacao, "111222");
-  assert.equal(problemaDosDetalhes(d, "111222"), null);
-  assert.match(problemaDosDetalhes(d, "000999")!, /não é a guia pesquisada/);
-  assert.match(problemaDosDetalhes({ ...d, temDadosPagamento: false }, "111222")!, /Dados do Pagamento/);
-  assert.match(problemaDosDetalhes({ ...d, numeroPrestador: null }, "111222")!, /Prestador/);
+  assert.equal(problemaDosDetalhes(d, ["111222"]), null);
+  assert.equal(problemaDosDetalhes(d, ["000999", "111222"]), null);
+  assert.match(problemaDosDetalhes(d, ["000999", undefined])!, /não é a guia pesquisada/);
+  assert.match(problemaDosDetalhes({ ...d, temDadosPagamento: false }, ["111222"])!, /Dados do Pagamento/);
+  assert.match(problemaDosDetalhes({ ...d, numeroPrestador: null }, ["111222"])!, /Prestador/);
 });
 
 test("opções de lista: exata sem prefixo, ou única que contém", () => {
