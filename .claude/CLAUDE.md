@@ -13,7 +13,8 @@
 
 - Execução de sessão: sempre **Finalizar parcial** (`#Button_Parcial`) + **Confirmar**. Nunca
   "Gravar e finalizar" (`#Button_Submit`).
-- A data gravada é sempre a data em que a sessão foi realizada — nunca a data de hoje.
+- A data gravada é sempre a data em que a sessão foi realizada — nunca a data de hoje. Padrão: a da
+  agenda; desde 22/12/2026 a equipe pode trocar no CRM a data do plano (até 30 dias da agenda).
 - Paciente intercâmbio não apresenta token; paciente local apresenta QR Code antes da data.
 - Busca da guia: campo *Data de atendimento* em branco, filtro pelo nome do beneficiário.
 - Toda guia: tipo de atendimento *Outras terapias*, regime *Ambulatorial*.

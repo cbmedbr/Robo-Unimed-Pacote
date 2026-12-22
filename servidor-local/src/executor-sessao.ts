@@ -12,6 +12,7 @@ import { fileURLToPath } from "node:url";
 import { config } from "./config.js";
 import { supabase } from "./supabase.js";
 import { codigoAbaAntigoEncerrado, recusaDaExecucao } from "./codigoAba.js";
+import { dataExecucaoParaPortal } from "./data-plano.js";
 
 const PASTA_TEMP = path.join(os.tmpdir(), "unimed-exec-jobs");
 await fs.mkdir(PASTA_TEMP, { recursive: true });
@@ -32,6 +33,10 @@ export interface DadosExecucaoSessao {
   };
   data_execucao: string;
   qrcode_valor?: string | null;
+  /** (22/12/2026) Data que vai para o portal quando a equipe a trocou ('YYYY-MM-DD'). */
+  data_realizacao_plano?: string | null;
+  /** Nome de quem trocou, para o CRM guardar. */
+  data_realizacao_plano_por?: string | null;
 }
 
 interface ResultadoExecucao {
@@ -225,7 +230,13 @@ export async function executarSessaoJob(
   try {
     // Salvar input em arquivo temporário
     const inputPath = path.join(PASTA_TEMP, `${jobId}-input.json`);
-    await fs.writeFile(inputPath, JSON.stringify(dados, null, 2));
+    // O robô grava no portal a data do plano (com o horário da agenda) quando a
+    // equipe a trocou; o CRM continua com a da agenda (dados.data_execucao).
+    const paraRobo = {
+      ...dados,
+      data_execucao: dataExecucaoParaPortal(dados.data_execucao, dados.data_realizacao_plano),
+    };
+    await fs.writeFile(inputPath, JSON.stringify(paraRobo, null, 2));
 
     // Rodar robô como subprocesso
     const resultado = await rodarSubprocesso(jobId, inputPath);
@@ -244,6 +255,10 @@ export async function executarSessaoJob(
       };
       if (dados.qrcode_valor) {
         agUpdate.token_execucao = dados.qrcode_valor;
+      }
+      if (dados.data_realizacao_plano) {
+        agUpdate.data_realizacao_plano = dados.data_realizacao_plano;
+        agUpdate.data_realizacao_plano_por = dados.data_realizacao_plano_por || null;
       }
       // A guia escolhida na tela e a que foi executada no portal — grava ela no
       // agendamento. Sem isto o UPDATE ia sem guia_id, o gatilho

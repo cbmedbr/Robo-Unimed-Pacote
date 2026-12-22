@@ -26,6 +26,7 @@ import { executarSessaoJob, type DadosExecucaoSessao } from "./executor-sessao.j
 import { verificarJobsEmAnalise, verificarUmaGuia } from "./verificador.js";
 import { enfileirarGeap, geapOcupado } from "./geap-executor.js";
 import { versaoCodigo, versaoTexto } from "./versao.js";
+import { dataPlanoValida } from "./data-plano.js";
 
 const app = express();
 
@@ -201,6 +202,12 @@ app.post("/executar-sessao", async (req, res) => {
     });
   }
 
+  // (22/12/2026) Data trocada para o plano: só 'YYYY-MM-DD'. Os 30 dias quem
+  // confere é o banco do CRM, ao criar o job (gatilho trg_job_robo_data_plano).
+  if (!dataPlanoValida(dados.data_realizacao_plano)) {
+    return res.status(400).json({ erro: "Data no plano inválida (use AAAA-MM-DD)." });
+  }
+
   // Limite: 1 execução de sessão por vez (operador precisa estar presente pra QR Code)
   if (sessoesEmExecucao.size >= 1) {
     return res.status(429).json({
@@ -220,6 +227,8 @@ app.post("/executar-sessao", async (req, res) => {
       data_execucao_snapshot: dados.data_execucao || new Date().toISOString().slice(0, 10),
       qrcode_valor: dados.qrcode_valor || null,
       status: "pendente",
+      // Só vai a coluna quando houve troca: CRM sem a migration 442 continua aceitando o job.
+      ...(dados.data_realizacao_plano ? { data_realizacao_plano: dados.data_realizacao_plano } : {}),
     })
     .select("id")
     .single();

@@ -361,8 +361,15 @@ em produção — sem ela o insert falharia.
 
 ```
 { sessao_id, guia: { id, codigo, paciente_tipo }, paciente: { nome_completo, carteirinha },
-  data_execucao, qrcode_valor }
+  data_execucao, qrcode_valor, data_realizacao_plano?, data_realizacao_plano_por? }
 ```
+
+- **`data_realizacao_plano`** (22/12/2026, migration 442 do CRM) — `YYYY-MM-DD` quando a equipe trocou a
+  data que vai para o portal ("Alterar data no plano"). O servidor recusa outro formato (400) e grava a
+  coluna no job; o gatilho `trg_job_robo_data_plano` do CRM recusa fora de 30 dias da agenda ou depois de
+  hoje (P0001 → 409 com a mensagem). O robô recebe em `data_execucao` a data do plano com o horário da
+  agenda (`servidor-local/src/data-plano.ts`). Ao concluir, `agendamentos.data_execucao` segue a da agenda
+  e a troca vai em `agendamentos.data_realizacao_plano` (+ `_por`). Sem troca, nada muda.
 
 - **`guia.codigo`** — o robô digita no filtro do portal para achar a guia.
 - **`guia.id`** (desde 26/08/2026) — a guia escolhida no CRM. O servidor grava em `agendamentos.guia_id` ao concluir e no job (`unimed_execucao_jobs.guia_id`). **Antes só o código ia:** o servidor terminava, relia `agendamentos.guia_id` — o que já estava lá, ou o que o gatilho `trg_vincular_guia_ao_executar` preenchia sozinho — e creditava `sessoes_executadas` naquela guia. A guia aberta no portal e a debitada no CRM podiam ser diferentes.
@@ -730,7 +737,8 @@ para **calcular a quantidade**, só não entram mais no texto.
 3. Executa em background (1 por vez — operador precisa estar presente)
 4. **Pós-sucesso (executor-sessao.ts):**
    - Atualiza `agendamentos.status_execucao → 'executado'` com retry (2 tentativas)
-   - Usa `dados.data_execucao` (data do agendamento original, não a data atual)
+   - Usa `dados.data_execucao` (data do agendamento original, não a data atual); data trocada para o plano
+     vai em `data_realizacao_plano`
    - Só marca o job como `sucesso` se o agendamento foi atualizado; caso contrário marca `sucesso_parcial`
    - Incrementa `guias.sessoes_executadas`
 5. **Data no portal Unimed:** no fluxo série, o robô preenche `dt_serie_N` com a data do agendamento. No fluxo normal (QR code), a Unimed registra a data da leitura do QR (comportamento do portal, não controlável)
@@ -943,7 +951,7 @@ impresso e são ajustados no modo ensaio (abaixo).
   `concluida` ou `erro`. `tentativa` NÃO é gravada pelo robô: o gatilho do CRM soma 1 quando o status vira
   `executando`.
 - Payload: `guia` (campos 4, 5, 8, 10, 13, 15–18, 22, 25, 27, 28), `procedimento` (`tipo` tipico/aba/neuro,
-  `codigo`, `descricao`, `valor_unitario`), `datas_execucao` (dd/mm/aaaa, na ordem) e `anexo_guia`
+  `codigo`, `descricao`, `valor_unitario`), `datas_execucao` (dd/mm/aaaa, na ordem; desde 22/12/2026 pode trazer a data trocada para o plano no lugar da agenda, até 30 dias dela — o CRM guarda a troca em `geap_execucao_jobs.datas_plano`) e `anexo_guia`
   (`storage_bucket`, `storage_path`, `nome_arquivo`). Exemplo fictício: `unimed-mvp-final/ensaio/payload.exemplo.json`.
 - Resultado de sucesso: `{status: "concluida", numero_guia_prestador, numero_lote, numero_protocolo,
   recibo_aceito: true, anexo_enviado: true, concluido_em (ISO -03:00)}`. Erro: `{status: "erro", passo,
