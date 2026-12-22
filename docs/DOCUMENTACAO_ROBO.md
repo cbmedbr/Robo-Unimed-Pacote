@@ -920,6 +920,11 @@ Robô **Python + Playwright** em `robo-casacaresc/`, disparado pelo mesmo servid
 - **PC sem a senha do portal (19/11/2026):** `--verificar` devolve `SEM_SENHA` sem abrir navegador e o
   servidor não grava nada. Antes esse PC gravava "Senha do portal Casacaresc não configurada" na guia a
   cada 4h e a checagem não andava. No botão manual, a resposta é a instrução de abrir o `iniciar.bat`.
+- **Onde está o número no recibo (22/12/2026, prints de 18/11 e 21/12):** o "Recibo de Autorização" não tem o
+  rótulo "Nº Guia no Prestador". O número vem no caminho do topo, "Home > Guias > 53356906 > Recibo de
+  Autorização", e é o mesmo das notificações "Novo recibo de autorização - N" e da guia impressa (confirmado com
+  a guia em papel de 18/11: resumo 51662358 = papel 51662358). O número da operadora é o "Nº Solicitação"
+  (ex.: 260347078). O `ler_recibo` lê os dois. O resumo antes do Autorizar mostra "Nº Guia Prestador" com rótulo.
 - **Número não lido (22/12/2026):** o `ler_recibo` só aceita o rótulo "Nº Guia no Prestador" (ou "Guia
   Prestador"). Não há mais número reserva: até 21/12 ele pegava "Número da Guia" ou o `id=` da URL, que não
   é o número da guia, e gravou 16 guias com número errado (ex.: 1018xxxxx). Se o portal autorizou e o
