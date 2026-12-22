@@ -6,6 +6,18 @@
 
 ## 22/12/2026
 
+### Casacaresc: checagem de 4h voltava "não encontrada" para todas as guias
+**Arquivos:** `robo-casacaresc/robo.py`, `servidor-local/src/casacaresc-guia.ts` (+ teste),
+`servidor-local/src/casacaresc-verificador.ts`, `docs/DOCUMENTACAO_ROBO.md`
+- Na primeira rodada com os números certos, as 22 guias em análise voltaram `NAO_ENCONTRADA`. Na página real da
+  Pesquisa de Guias, o robô tomava a linha do formulário de filtros como cabeçalho da tabela e nunca achava a
+  coluna "Nº Guia Prestador". Agora o cabeçalho é a linha em que uma célula diz "Guia Prestador" e outra
+  "Situação". Testado na página real salva: a guia aparece com situação, nº da operadora e data.
+- A espera depois de Pesquisar não para mais na mensagem "Não existem registros", que aparece antes da busca terminar.
+- O filtro de data usa o dia do pedido em Brasília menos 1, não o dia em UTC: pedido depois das 21h caía no dia seguinte.
+- A linha da pesquisa não tem link para abrir a guia. Sem a data da autorização, a guia ativa passa a usar a data
+  da solicitação da linha, não o dia da checagem, com recado "Conferir no portal".
+
 ### Casacaresc: número da guia lido do caminho do recibo
 **Arquivos:** `robo-casacaresc/robo.py`, `docs/DOCUMENTACAO_ROBO.md`
 - Os prints de 18/11 e 21/12 mostraram que o recibo não tem o rótulo "Nº Guia no Prestador": o número está no

@@ -893,9 +893,16 @@ Robô **Python + Playwright** em `robo-casacaresc/`, disparado pelo mesmo servid
 - Depois do Autorizar o portal mostra "Guia enviada para processamento"; o robô espera até
   `PROCESSAMENTO_MIN` (5) minutos e lê o **Nº Guia Prestador** no resumo.
 - Em seguida consulta **Pesquisa de Guias** (`/Guias/PesquisaGuia/PesquisaGuias`): filtra pelo Nº Guia
-  Prestador a partir da data da solicitação, clica Pesquisar e lê a linha (Situação e Nº Guia
+  Prestador (campo `#NumeroGuiaPrestador`) e pela Data da Solicitação "De" (`DataAtendimento.De` = dia
+  do pedido em Brasília menos 1, `dataBuscaDoJob`), clica Pesquisar e lê a linha (Situação e Nº Guia
   Operadora). Situação: "Autorizada" → APROVADO; "Negada/Indeferida/Cancelada" → NEGADA; o resto
   (ex.: "Em análise") → EM_ANALISE.
+- **Tabela da pesquisa (conferida na página real em 22/12/2026):** colunas `[caixa] | Data Solicit/Digitação |
+  Nº Guia Prestador | Nº Guia Operadora | Tipo | Situação | Beneficiário | Operadora`. O cabeçalho é a linha em
+  que **uma célula** diz "Guia Prestador" e outra "Situação". Até 22/12 o robô olhava o texto da linha
+  inteira e pegava a linha do formulário de filtros (uma célula só, com todos os rótulos): nenhuma guia
+  era achada e todas voltavam `NAO_ENCONTRADA`. A linha não tem link (as células usam `ng-click`).
+  "Não existem registros" aparece antes da busca terminar, então só conta como "não achou" depois de 10 s.
 - No CRM: `codigo_guia` = Nº Guia no Prestador (desde 22/12/2026; antes era o Nº Guia Operadora);
   `numero_guia_unimed` do job = Nº Guia Prestador (chave da checagem). O Nº Guia Operadora e a senha vão
   só nas observações da guia: "Casacaresc: Nº da guia na operadora X, senha Y."
@@ -913,7 +920,8 @@ Robô **Python + Playwright** em `robo-casacaresc/`, disparado pelo mesmo servid
   visualizar/detalhe; nunca clica em botão da linha) e lê data da autorização, validade e Qtde. Aut. com
   o mesmo `ler_recibo` da autorização. A guia vira `ativa` com: `codigo_guia` = Nº Guia no Prestador (o
   da operadora vai para a observação),
-  `data_emissao` = data da autorização (sem leitura: dia da checagem), `mes_utilizacao` = mês dela,
+  `data_emissao` = data da autorização (sem leitura: a data da solicitação da linha da pesquisa; sem ela,
+  o dia da checagem; regra em `emissaoDaChecagem`), `mes_utilizacao` = mês dela,
   `data_validade` = a lida ou +60 dias, `sessoes_autorizadas` = a lida (sem leitura: a pedida). O que
   não foi lido vira recado "Conferir no portal" nas observações da guia. Com a guia `ativa`, o gatilho
   `tg_aplicar_guia` vincula as sessões e o paciente sai da Renovação.

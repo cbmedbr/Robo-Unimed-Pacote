@@ -5,6 +5,7 @@ import os from "node:os";
 import { supabase } from "./supabase.js";
 import { operadoraDoJob } from "./operadora.js";
 import { PASTA_CASACARESC, PROCEDIMENTO_CASACARESC, pythonCasacaresc } from "./casacaresc-job.js";
+import { dataBuscaDoJob, diaBrasilia, emissaoDaChecagem } from "./casacaresc-guia.js";
 
 /**
  * Checagem das guias Casacaresc em análise (17/11/2026).
@@ -40,20 +41,22 @@ interface ResultadoCasa {
   data_autorizacao?: string | null;
   data_validade?: string | null;
   quantidade_autorizada?: number | null;
+  // Coluna "Data Solicit/Digitação" da linha achada (AAAA-MM-DD).
+  data_solicitacao?: string | null;
 }
 
 const DATA_ISO = /^\d{4}-\d{2}-\d{2}$/;
 
 function hojeIso(): string {
   // Data de Brasília (o PC pode estar em outro fuso; toISOString é UTC).
-  return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
+  return diaBrasilia(new Date());
 }
 
 function entradaDoJob(j: JobCasa) {
   return {
     job_id: j.id,
     numero_prestador: j.numero_guia_unimed,
-    data_solicitacao: j.created_at.slice(0, 10),
+    data_solicitacao: dataBuscaDoJob(j.created_at),
     codigo: PROCEDIMENTO_CASACARESC[j.procedimento_categoria ?? ""] ?? "",
   };
 }
@@ -142,9 +145,8 @@ async function aplicar(job: JobCasa, r: ResultadoCasa): Promise<void> {
       // a partir do dia em que a operadora autorizou. O que o robô não leu cai
       // no padrão (hoje / +60 dias / quantidade já gravada) e vira recado.
       const recados: string[] = [];
-      const lida = DATA_ISO.test(r.data_autorizacao ?? "");
-      const emissao = lida ? r.data_autorizacao! : hojeIso();
-      if (!lida) recados.push("data da autorização não lida (usado o dia da checagem)");
+      const { emissao, recado } = emissaoDaChecagem(r, hojeIso());
+      if (recado) recados.push(recado);
       let validade: string;
       if (DATA_ISO.test(r.data_validade ?? "")) {
         validade = r.data_validade!;
